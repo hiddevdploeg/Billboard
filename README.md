@@ -44,16 +44,16 @@ Button("Show example") { showAd = true }
     .showBillboard(when: $showAd, configuration: fixed)
 ```
 
-[Compare all eight designs](Documentation/Images/designs.jpg) or open [the gallery](Documentation/Gallery.html) after cloning. Each example pairs an iPhone capture with a persistent SwiftUI banner. The examples use fixed styles to show eight different apps. The simulator shows **Developer Preview** in Apple’s native StoreKit overlay.
+[Compare all eight designs](Documentation/Images/designs.jpg) or open [the gallery](Documentation/Gallery.html) after cloning. Each example pairs an iPhone 17 preview with a persistent SwiftUI banner. The examples use fixed styles to show eight different apps. The simulator shows **Developer Preview** in Apple’s native StoreKit overlay.
 
 | Airtime | Nocturne | Pop | Folio |
 | :---: | :---: | :---: | :---: |
-| ![Gigs in Airtime with a cream background, bold title and orange italic subtitle](Documentation/Images/airtime.jpg) | ![Coffee Book in Nocturne with ivory serif lettering and a fine gold frame](Documentation/Images/nocturne.jpg) | ![Pocket Rocket in Pop with pastel bubbles, a tilted icon and wide type](Documentation/Images/pop.jpg) | ![Söka in Folio with engraved curves and an italic serif title](Documentation/Images/folio.jpg) |
+| ![Gigs in Airtime with a cream background, bold title and orange italic subtitle](Documentation/Images/airtime-iphone.webp) | ![Coffee Book in Nocturne with ivory serif lettering and a fine gold frame](Documentation/Images/nocturne-iphone.webp) | ![Pocket Rocket in Pop with pastel bubbles, a tilted icon and wide type](Documentation/Images/pop-iphone.webp) | ![Söka in Folio with engraved curves and an italic serif title](Documentation/Images/folio-iphone.webp) |
 | ![Gigs in an Airtime banner](Documentation/Images/airtime-banner.png) | ![Coffee Book in a Nocturne banner](Documentation/Images/nocturne-banner.png) | ![Pocket Rocket in a Pop banner](Documentation/Images/pop-banner.png) | ![Söka in a Folio banner](Documentation/Images/folio-banner.png) |
 
 | Aurora | Blueprint | Ticket | Velocity |
 | :---: | :---: | :---: | :---: |
-| ![Dark Noise in Aurora with waves of light behind the icon and a rounded title](Documentation/Images/aurora.jpg) | ![Helm in Blueprint with drafting lines and a monospaced category](Documentation/Images/blueprint.jpg) | ![Tripsy in Ticket with a perforated card and condensed type](Documentation/Images/ticket.jpg) | ![Workout Stats in Velocity with angled light trails and compressed capitals](Documentation/Images/velocity.jpg) |
+| ![Dark Noise in Aurora with waves of light behind the icon and a rounded title](Documentation/Images/aurora-iphone.webp) | ![Helm in Blueprint with drafting lines and a monospaced category](Documentation/Images/blueprint-iphone.webp) | ![Tripsy in Ticket with a perforated card and condensed type](Documentation/Images/ticket-iphone.webp) | ![Workout Stats in Velocity with angled light trails and compressed capitals](Documentation/Images/velocity-iphone.webp) |
 | ![Dark Noise in an Aurora banner](Documentation/Images/aurora-banner.png) | ![Helm in a Blueprint banner](Documentation/Images/blueprint-banner.png) | ![Tripsy in a Ticket banner](Documentation/Images/ticket-banner.png) | ![Workout Stats in a Velocity banner](Documentation/Images/velocity-banner.png) |
 
 ### Automatic styles by category
@@ -158,4 +158,4 @@ A custom `adsJSONURL` must be a trusted HTTPS endpoint returning the [v2 format]
 
 Run `swift test`, `swift test -c release` and `Scripts/build-sample.sh`. Tests are offline by default. Set `BILLBOARD_LIVE=1` to check the public catalog and Helm artwork on macOS. See [the integration checklist](Documentation/Integration.md) for device testing.
 
-[MIT license](LICENSE) · App names and icons belong to their respective owners.
+[MIT license](LICENSE) · App names and icons belong to their respective owners. [iPhone artwork](https://developer.apple.com/design/resources/#product-bezels) © Apple Inc. The MIT license excludes this artwork. Use it only in Apple platform mockups and do not extract it from the previews.
