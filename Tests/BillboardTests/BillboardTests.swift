@@ -1,185 +1,241 @@
-import XCTest
+import Foundation
+import SwiftUI
+import Testing
+
 @testable import Billboard
 
-final class BillboardTests: XCTestCase {
-    var sut: BillboardViewModel!
-    var configuration: BillboardConfiguration!
-    
-    override func setUp() {
-        super.setUp()
-        configuration = BillboardConfiguration(
-            adsJSONURL: URL(string: "https://billboard-source.vercel.app/ads.json"),
-            allowHaptics: true,
-            advertDuration: 15.0,
-            excludedIDs: []
-        )
-        sut = BillboardViewModel(configuration: configuration)
-    }
-    
-    override func tearDown() {
-        sut = nil
-        configuration = nil
-        super.tearDown()
-    }
-    
-    func testBillboardConfigurationInitialization() {
-        let customURL = URL(string: "https://example.com/ads.json")
-        let config = BillboardConfiguration(
-            adsJSONURL: customURL,
-            allowHaptics: false,
-            advertDuration: 10.0,
-            excludedIDs: ["123", "456"]
-        )
-        
-        XCTAssertEqual(config.adsJSONURL, customURL)
-        XCTAssertFalse(config.allowHaptics)
-        XCTAssertEqual(config.duration, 10.0)
-        XCTAssertEqual(config.excludedIDs, ["123", "456"])
-    }
-    
-    func testBillboardAdCreation() {
-        let ad = BillboardAd(
-            appStoreID: "123456789",
-            name: "TestApp",
-            title: "Test Title",
-            description: "Test Description",
-            category: .music,
-            media: URL(string: "https://example.com/image.jpg")!,
-            backgroundColor: "#000000",
-            textColor: "#FFFFFF",
-            tintColor: "#FF0000",
-            fullscreen: true,
-            transparent: false
-        )
-        
-        XCTAssertEqual(ad.id, "TestApp+123456789")
-        XCTAssertEqual(ad.appStoreID, "123456789")
-        XCTAssertEqual(ad.name, "TestApp")
-        XCTAssertEqual(ad.title, "Test Title")
-        XCTAssertEqual(ad.description, "Test Description")
-        XCTAssertEqual(ad.category, .music)
-        XCTAssertEqual(ad.appStoreLink?.absoluteString, "https://apps.apple.com/app/id123456789")
-        XCTAssertTrue(ad.fullscreen)
-        XCTAssertFalse(ad.transparent)
-    }
-    
-    func testFetchRandomAdWithExcludedIDs() async throws {
-        // Create a mock URL that returns a known JSON response
-        let mockJSON = """
-        {
-            "ads": [
-                {
-                    "appStoreID": "123",
-                    "name": "App1",
-                    "title": "Title1",
-                    "description": "Description1",
-                    "media": "https://example.com/1.jpg",
-                    "backgroundColor": "#000000",
-                    "textColor": "#FFFFFF",
-                    "tintColor": "#FF0000",
-                    "fullscreen": true,
-                    "transparent": false
-                },
-                {
-                    "appStoreID": "456",
-                    "name": "App2",
-                    "title": "Title2",
-                    "description": "Description2",
-                    "media": "https://example.com/2.jpg",
-                    "backgroundColor": "#000000",
-                    "textColor": "#FFFFFF",
-                    "tintColor": "#FF0000",
-                    "fullscreen": false,
-                    "transparent": true
-                }
-            ]
-        }
-        """
-        
-        // Create mock session
-        let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [URLProtocolMock.self]
-        let mockSession = URLSession(configuration: config)
-        
-        // Setup mock data
-        let mockData = mockJSON.data(using: .utf8)!
-        URLProtocolMock.mockData = mockData
-        URLProtocolMock.mockResponse = HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)
-        
-        // Create a test method that accepts a URLSession
-        func fetchRandomAdWithSession(from url: URL, excludedIDs: [String], session: URLSession) async throws -> BillboardAd? {
-            do {
-                let (data, _) = try await session.data(from: url)
-                let decoder = JSONDecoder()
-                let response = try decoder.decode(BillboardAdResponse.self, from: data)
-                let filteredAds = response.ads.filter({ !excludedIDs.contains($0.appStoreID) })
-                return filteredAds.first
-            } catch {
-                throw error
-            }
-        }
-        
-        // Test fetching with excluded IDs
-        let excludedIDs = ["123"]
-        let mockURL = URL(string: "https://example.com/ads.json")!
-        let ad = try await fetchRandomAdWithSession(from: mockURL, excludedIDs: excludedIDs, session: mockSession)
-        
-        XCTAssertNotNil(ad)
-        if let ad = ad {
-            XCTAssertFalse(excludedIDs.contains(ad.appStoreID))
-            XCTAssertEqual(ad.appStoreID, "456")
-        }
-    }
+private let fixture = #"""
+  {"appStoreID":"6479357934","name":"Helm for App Store Connect","description":"Helm is a native App Store Connect companion built for developers who ship often.","genreID":6026,"minimumAge":4,"icon":"https://is1-ssl.mzstatic.com/image/thumb/helm.jpg","storefront":"us","campaign":{"pt":"123456","ct":"Ship + & = #"}}
+  """#
+
+private func parse(_ content: String = fixture) throws -> BillboardAd {
+  try JSONDecoder().decode(BillboardAd.self, from: Data(content.utf8))
 }
 
-// Mock URLProtocol for testing network requests
-class URLProtocolMock: URLProtocol {
-    static var mockData: Data?
-    static var mockResponse: URLResponse?
-    static var mockError: Error?
-    
-    override class func canInit(with request: URLRequest) -> Bool {
-        return true
-    }
-    
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
-        return request
-    }
-    
-    override func startLoading() {
-        if let error = URLProtocolMock.mockError {
-            client?.urlProtocol(self, didFailWithError: error)
-            return
-        }
-        
-        if let data = URLProtocolMock.mockData {
-            client?.urlProtocol(self, didLoad: data)
-        }
-        
-        if let response = URLProtocolMock.mockResponse {
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        }
-        
-        client?.urlProtocolDidFinishLoading(self)
-    }
-    
-    override func stopLoading() {}
+private func feed(_ content: String) -> Data {
+  Data("{\"version\":2,\"ads\":[\(content)]}".utf8)
 }
 
-// Mock Response Extension
-extension BillboardAd {
-    static func mockAd() -> BillboardAd {
-        return BillboardAd(
-            appStoreID: "123456789",
-            name: "TestApp",
-            title: "Test Title",
-            description: "Test Description",
-            media: URL(string: "https://example.com/image.jpg")!,
-            backgroundColor: "#000000",
-            textColor: "#FFFFFF",
-            tintColor: "#FF0000",
-            fullscreen: true,
-            transparent: false
-        )
+@Test func validatedCatalog() throws {
+  let ad = try parse()
+  #expect(ad.category == .developerTools)
+  #expect(try Catalog.parse(feed("null,{},\(fixture),\(fixture)")) == [ad])
+  let bad = Data(#"{"version":3,"ads":[]}"#.utf8)
+  #expect(throws: URLError.self) { try Catalog.parse(bad) }
+  #expect(throws: URLError.self) {
+    try Catalog.parse(feed(Array(repeating: "null", count: 5001).joined(separator: ",")))
+  }
+  #expect(try Catalog.parse(feed("")).isEmpty)
+  for (field, value) in [
+    ("6479357934", "6479357934?x=1"), ("6479357934", "١"), ("6479357934", "01"),
+    ("mzstatic.com", "mzstatic.com.example.org"), ("https://", "http://"),
+    ("https://", "https://a@"),
+    ("image/thumb", "other/path"), ("helm.jpg", "helm.jpg?q=1"), ("helm.jpg", "helm.jpg#id"),
+    ("Helm", "\u{202E}helm"), ("Helm", String(repeating: "a", count: 300)),
+    ("\"minimumAge\":4", "\"minimumAge\":0"), ("\"us\"", "\"usa\""),
+  ] {
+    #expect(try Catalog.parse(feed(fixture.replacingOccurrences(of: field, with: value))).isEmpty)
+  }
+}
+
+@Test func directAppleDestinations() throws {
+  let ad = try parse()
+  let parts = try #require(URLComponents(url: ad.appStoreLink, resolvingAgainstBaseURL: false))
+  #expect(parts.scheme == "https" && parts.host == "apps.apple.com")
+  #expect(parts.path == "/app/id6479357934")
+  #expect(parts.queryItems?.first(where: { $0.name == "ct" })?.value == "Ship + & = #")
+  #expect(ad.appStoreLink.absoluteString.contains("%2B"))
+  #expect(ad.reportURL.path == "/report" && ad.reportURL.query == "id=6479357934")
+  let invalid = try parse(fixture.replacingOccurrences(of: "123456", with: "bad"))
+  #expect(invalid.appStoreLink.query == nil)
+}
+
+@Test func combinedFiltersAndRatings() throws {
+  let ad = try parse()
+  #expect(!BillboardConfiguration(excludedIDs: [ad.id], categories: [.developerTools]).allows(ad))
+  #expect(!BillboardConfiguration(categories: [.music]).allows(ad))
+  #expect(!BillboardConfiguration(categories: []).allows(ad))
+  #expect(BillboardConfiguration(excludedIDs: ["7"], categories: [.developerTools]).allows(ad))
+  let older = try parse(
+    fixture.replacingOccurrences(of: "\"minimumAge\":4", with: "\"minimumAge\":17"))
+  #expect(!BillboardConfiguration().allows(older))
+  #expect(!BillboardConfiguration(maximumAgeRating: .sixteenPlus).allows(older))
+  #expect(BillboardConfiguration(maximumAgeRating: .eighteenPlus).allows(older))
+  #expect(AdCategory(genreID: 6023) == .foodAndDrink)
+  #expect(AdCategory(genreID: 900001) == .none)
+  #expect(BillboardStyle.automatic.resolved(for: .developerTools) == .blueprint)
+  #expect(BillboardStyle.automatic.resolved(for: .travel) == .ticket)
+  #expect(BillboardStyle.automatic.resolved(for: .music) == .aurora)
+  #expect(BillboardStyle.automatic.resolved(for: .games) == .pop)
+  #expect(BillboardStyle.automatic.resolved(for: .books) == .folio)
+  #expect(BillboardStyle.automatic.resolved(for: .sports) == .velocity)
+  #expect(
+    Set(AdCategory.allCases.map { BillboardStyle.automatic.resolved(for: $0) })
+      == Set(BillboardStyle.allCases.filter { $0 != .automatic }))
+  #expect(BillboardStyle.aurora.resolved(for: .finance) == .aurora)
+}
+
+private actor Counter {
+  var number = 0
+  func hit() { number += 1 }
+}
+@Test func requestsAreCombinedButNeverReusedAfterCompletion() async throws {
+  let counted = Counter()
+  let loader = CatalogLoader { _ in
+    await counted.hit()
+    try await Task.sleep(for: .milliseconds(80))
+    return feed(fixture)
+  }
+  let url = BillboardConfiguration.catalogURL
+  let unsafe = try #require(URL(string: "http://example.invalid/ads.json"))
+  #expect(try await loader.fetch(unsafe).isEmpty)
+  #expect(await counted.number == 0)
+  guard BillboardConfiguration.canPresent else {
+    #expect(try await loader.fetch(url).isEmpty)
+    #expect(await counted.number == 0)
+    return
+  }
+  async let a = loader.fetch(url)
+  async let b = loader.fetch(url)
+  let results = try await (a, b)
+  #expect(results.0 == results.1 && results.0.count == 1)
+  #expect(await counted.number == 1)
+  _ = try await loader.fetch(url)
+  #expect(await counted.number == 2)
+}
+
+@Test func noNetworkForEmptySelection() async throws {
+  let empty = try await BillboardViewModel.fetchRandomAd(configuration: .init(categories: []))
+  #expect(empty == nil)
+}
+
+@MainActor
+@Test func hostIntegration() throws {
+  let ad = try parse()
+  let cfg = BillboardConfiguration(excludedIDs: ["1596487035"])
+  _ = Text("Host").showBillboard(when: .constant(false))
+  _ = Text("Host").showBillboard(when: .constant(false), configuration: cfg) { Text("Gold") }
+  _ = BillboardView(advert: ad)
+  _ = BillboardBanner(configuration: cfg)
+  _ = BillboardBannerView(advert: ad, hideDismissButtonAndTimer: true)
+  #if !os(watchOS)
+    _ = ad.appStoreLink.qrCodeView
+    #expect(Artwork.decode(Data("invalid".utf8)) == nil)
+  #endif
+}
+
+#if os(macOS)
+  import AppKit
+
+  @MainActor
+  @Test func renderExamples() throws {
+    let env = ProcessInfo.processInfo.environment
+    guard let destination = env["BILLBOARD_RENDER_DIR"], let icon = env["BILLBOARD_RENDER_ICON"]
+    else { return }
+    let directory = URL(fileURLWithPath: destination, isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let data = try Data(contentsOf: URL(fileURLWithPath: icon))
+    let artwork = try #require(Artwork.decode(data))
+    #expect(artwork.image.width <= 384)
+    #expect(artwork.palette.hue > 0.48 && artwork.palette.hue < 0.7)
+    let ad = try parse()
+    func save(_ view: some View, as name: String) throws {
+      _ = NSApplication.shared
+      let host = NSHostingView(
+        rootView: view.environment(\.locale, Locale(identifier: "en_US"))
+          .environment(\.colorScheme, .light).environment(\.dynamicTypeSize, .large))
+      let window = NSWindow(
+        contentRect: CGRect(origin: .zero, size: host.fittingSize), styleMask: [.borderless],
+        backing: .buffered, defer: false)
+      window.isOpaque = false
+      window.backgroundColor = .clear
+      window.contentView = host
+      host.layoutSubtreeIfNeeded()
+      let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+      host.cacheDisplay(in: host.bounds, to: bitmap)
+      let png = try #require(bitmap.representation(using: .png, properties: [:]))
+      window.contentView = nil
+      try png.write(to: directory.appending(path: name + ".png"))
     }
+    for style in BillboardStyle.allCases where style != .automatic {
+      try save(
+        Poster(ad: ad, artwork: artwork, style: style, allowsMotion: true, close: {}, upgrade: {})
+          .frame(width: 390, height: 710), as: style.rawValue + "-mac")
+      try save(
+        Banner(ad: ad, artwork: artwork, style: style, close: nil).frame(width: 390).padding(8),
+        as: style.rawValue + "-banner")
+    }
+  }
+
+  @Test func liveCatalogSmoke() async throws {
+    guard ProcessInfo.processInfo.environment["BILLBOARD_LIVE"] == "1" else { return }
+    let ads = try await BillboardViewModel.fetchAllAds()
+    #expect(!ads.isEmpty)
+    let hero = try #require(ads.first(where: { $0.appStoreID == "6479357934" }))
+    #expect(hero.category == .developerTools)
+    let art = await ArtStore.shared.fetch(hero.icon)
+    #expect(art != nil)
+    let hidden = try await BillboardViewModel.fetchRandomAd(
+      configuration: .init(excludedIDs: ads.map(\.id)))
+    #expect(hidden == nil)
+    print("Live catalog decoded \(ads.count) unique ads.")
+  }
+#endif
+
+@Test func dismissalPolicy() {
+  let defaults = BillboardConfiguration()
+  #expect(defaults.duration == 15)
+  #expect(BillboardConfiguration(advertDuration: 0).duration == 0)
+  #expect(BillboardConfiguration(advertDuration: .nan).duration == 15)
+  #expect(BillboardConfiguration(advertDuration: .infinity).duration == 15)
+  var timer = Countdown(defaults.duration)
+  timer.advance(elapsed: 0.35)
+  #expect(timer.seconds == 15 && !timer.finished)
+  timer.advance(elapsed: 14.95)
+  #expect(timer.seconds == 1 && !timer.finished)
+  timer.skipForDebug()
+  #if DEBUG
+    #expect(timer.finished)
+  #else
+    #expect(!timer.finished)
+  #endif
+  timer.advance(elapsed: 15)
+  #expect(timer.finished && timer.seconds == 0)
+  var short = Countdown(1.25)
+  short.advance(elapsed: 1.2)
+  #expect(!short.finished)
+  short.advance(elapsed: 1.27)
+  #expect(short.finished)
+}
+
+@Test func offlineCancellationAndEligibility() async throws {
+  guard BillboardConfiguration.canPresent else { return }
+  let valid = CatalogLoader { _ in feed(fixture) }
+  let allowed = BillboardConfiguration(categories: [.developerTools])
+  let blocked = BillboardConfiguration(excludedIDs: ["6479357934"], categories: [.developerTools])
+  let wrong = BillboardConfiguration(categories: [.travel])
+  for filter in [blocked, wrong] {
+    let match = try await BillboardViewModel.select(filter, loader: valid) { _, _ in
+      Issue.record("Excluded ads must never request Apple metadata.")
+      return true
+    }
+    #expect(match == nil)
+  }
+  let ad = try await BillboardViewModel.select(allowed, loader: valid) { _, age in age == 4 }
+  #expect(ad?.appStoreID == "6479357934")
+  let unavailable = try await BillboardViewModel.select(allowed, loader: valid) { _, _ in false }
+  #expect(unavailable == nil)
+  let offline = CatalogLoader { _ in throw URLError(.notConnectedToInternet) }
+  await #expect(throws: URLError.self) {
+    _ = try await BillboardViewModel.select(allowed, loader: offline) { _, _ in true }
+  }
+  let pending = Task {
+    try await BillboardViewModel.select(allowed, loader: valid) { _, _ in
+      try? await Task.sleep(for: .milliseconds(100))
+      return true
+    }
+  }
+  try await Task.sleep(for: .milliseconds(10))
+  pending.cancel()
+  await #expect(throws: CancellationError.self) { try await pending.value }
 }

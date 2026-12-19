@@ -1,132 +1,113 @@
-//
-//  BillboardAd.swift
-//
-//
-//  Created by Hidde van der Ploeg on 30/06/2023.
-//
-
 import Foundation
-import SwiftUI
 
-public struct BillboardAd: Codable, Identifiable, Hashable, Sendable {
+public struct BillboardAd: Identifiable, Hashable, Sendable, Decodable {
+  public var id: String { appStoreID }
+  public let appStoreID: String
+  public let name: String
+  public let description: String
+  public let genreID: Int
+  public let icon: URL
+  public let minimumAge: Int
+  public let storefront: String
+  public var category: AdCategory { AdCategory(genreID: genreID) }
 
-    public init(
-        appStoreID: String,
-        name: String,
-        title: String,
-        description: String,
-        category: AdCategory? = nil,
-        media: URL,
-        backgroundColor: String,
-        textColor: String,
-        tintColor: String,
-        fullscreen: Bool,
-        transparent: Bool
-    ) {
-        self.appStoreID = appStoreID
-        self.name = name
-        self.title = title
-        self.description = description
-        self.media = media
-        self.backgroundColor = backgroundColor
-        self.textColor = textColor
-        self.tintColor = tintColor
-        self.adCategory = category?.rawValue
-        self.fullscreen = fullscreen
-        self.transparent = transparent
+  private struct Campaign: Decodable, Hashable, Sendable {
+    let pt: String
+    let ct: String
+    var valid: Bool {
+      let allowed = CharacterSet.alphanumerics.union(
+        CharacterSet(charactersIn: " []/\\-~+=<>:;,._‘“*&$%#@?!|{}()'\""))
+      return pt.isDigits(length: 1...20) && (1...30).contains(ct.unicodeScalars.count)
+        && ct.unicodeScalars.allSatisfy(allowed.contains)
+        && !ct.hasPrefix(" ") && !ct.hasSuffix(" ")
     }
-    
-    public static func == (lhs: BillboardAd, rhs: BillboardAd) -> Bool {
-        lhs.id == rhs.id
-    }
+  }
+  private let campaign: Campaign?
+  var providerToken: String? { campaign?.pt }
+  var campaignToken: String? { campaign?.ct }
 
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
-    }
+  enum CodingKeys: String, CodingKey {
+    case appStoreID, name, description, genreID, icon, minimumAge, storefront, campaign
+  }
 
-    public var id : String {
-        return "\(name)+\(appStoreID)"
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    appStoreID = try c.decode(String.self, forKey: .appStoreID)
+    name = try c.decode(String.self, forKey: .name)
+    description = try c.decode(String.self, forKey: .description)
+    genreID = try c.decode(Int.self, forKey: .genreID)
+    icon = try c.decode(URL.self, forKey: .icon)
+    minimumAge = try c.decode(Int.self, forKey: .minimumAge)
+    storefront = try c.decode(String.self, forKey: .storefront)
+    let candidate = try? c.decode(Campaign.self, forKey: .campaign)
+    campaign = candidate?.valid == true ? candidate : nil
+    guard appStoreID.isDigits(length: 1...15), !appStoreID.hasPrefix("0"),
+      !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+      name.count <= 128, description.count <= 250, genreID > 0,
+      (name + description).unicodeScalars.allSatisfy({
+        !$0.properties.isBidiControl && !CharacterSet.controlCharacters.contains($0)
+      }),
+      [4, 9, 12, 13, 16, 17, 18].contains(minimumAge),
+      storefront.utf8.count == 2, storefront.utf8.allSatisfy({ (97...122).contains($0) }),
+      icon.isAppleArtwork
+    else {
+      throw DecodingError.dataCorrupted(
+        .init(codingPath: decoder.codingPath, debugDescription: "Invalid Billboard entry"))
     }
-    
-    /// Should be the Apple ID of App that's connected to the Ad (e.g. 1596487035)
-    public let appStoreID: String
-    
-    /// Name of ad (e.g. NowPlaying)
-    public let name: String
-    
-    /// Title that's displayed on the Ad (Recommended to be no more than 25 characters)
-    public let title: String
-    
-    /// Description that's displayed on the Ad (Recommended to be no more than 140 characters)
-    public let description: String
-    
-    /// URL of image that's used in the Ad
-    public let media: URL
-    
-    /// App Store Link based on `appStoreID`
-    public var appStoreLink: URL? {
-        return URL(string: "https://apps.apple.com/app/id\(appStoreID)")
-    }
+  }
 
-    /// Main Background color in HEX format
-    public let backgroundColor: String
-    
-    /// Text color in HEX format
-    public let textColor: String
-    
-    /// Main tint color in HEX format
-    public let tintColor: String
-    
-    
-    public let adCategory: String?
-    
-    
-    /// For fullscreen media styling (should be true when the main image is a photo)
-    public let fullscreen: Bool
-    
-    /// Allows blurred background when the main image is a PNG
-    public let transparent: Bool
-    
-    public var background: Color {
-        return Color(hex: self.backgroundColor)
+  /// Always constructed locally. A feed cannot supply an arbitrary click destination.
+  public var appStoreLink: URL {
+    var c = URLComponents()
+    c.scheme = "https"
+    c.host = "apps.apple.com"
+    c.path = "/app/id" + appStoreID
+    if let campaign {
+      c.queryItems = [
+        URLQueryItem(name: "pt", value: campaign.pt), URLQueryItem(name: "ct", value: campaign.ct),
+        URLQueryItem(name: "mt", value: "8"),
+      ]
+      c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
     }
-    
-    public var text: Color {
-        return Color(hex: self.textColor)
-    }
-    
-    public var tint: Color {
-        return Color(hex: self.tintColor)
-    }
-    
-    public var category: AdCategory {
-        AdCategory(rawValue: adCategory ?? "") ?? .none
-    }
-    
-    public var appIconURL: URL? {
-        return URL(string: "http://itunes.apple.com/lookup?id=\(appStoreID)")
-    }
-    
-    public func getAppIcon() async throws -> Data? {
-        guard let appIconURL else { return nil }
-        let session = URLSession(configuration: BillboardViewModel.networkConfiguration)
-        session.sessionDescription = "Fetching App Icon"
-        
-        do {
-            let (data, _) = try await session.data(from: appIconURL)
-            let decoder = JSONDecoder()
-            let response = try decoder.decode(AppIconResponse.self, from: data)
-            guard let artworkUrlStr = response.results.first?.artworkUrl100, let artworkURL = URL(string: artworkUrlStr) else { return nil }
-            
-            return try? Data(contentsOf: artworkURL)
-            
-        } catch {
-            return nil
-        }
+    return c.url!  // Fixed origin, numeric ID and URLComponents-encoded values.
+  }
 
-    }
+  public var reportURL: URL {
+    URL(string: "https://billboard-modum.vercel.app/report?id=" + appStoreID)!
+  }
 }
 
+extension String {
+  func isDigits(length: ClosedRange<Int>) -> Bool {
+    length.contains(utf8.count) && utf8.allSatisfy { (48...57).contains($0) }
+  }
+}
 
+extension URL {
+  var safeHTTPS: Bool {
+    scheme == "https" && host?.isEmpty == false && user == nil && password == nil
+      && port == nil && fragment == nil && absoluteString.utf8.count < 2048
+  }
+  var isAppleArtwork: Bool {
+    safeHTTPS && host?.hasSuffix(".mzstatic.com") == true && path.hasPrefix("/image/")
+      && query == nil
+  }
+}
 
+struct Catalog: Decodable {
+  struct Row: Decodable {
+    let ad: BillboardAd?
+    init(from decoder: Decoder) throws { ad = try? BillboardAd(from: decoder) }
+  }
+  let version: Int
+  let ads: [Row]
 
+  static func parse(_ data: Data) throws -> [BillboardAd] {
+    let catalog = try JSONDecoder().decode(Catalog.self, from: data)
+    guard catalog.version == 2, catalog.ads.count <= 5000 else {
+      throw URLError(.cannotParseResponse)
+    }
+    var ids = Set<String>()
+    return catalog.ads.compactMap(\.ad).filter { ids.insert($0.id).inserted }
+  }
+}

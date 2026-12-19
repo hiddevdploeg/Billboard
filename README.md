@@ -1,234 +1,140 @@
-![Header Photo@2x](https://github.com/hiddevdploeg/Billboard/assets/5016984/7620bddc-c758-4a54-bac5-bd4326ffae2c)
-
 # Billboard
-Billboard is a module that enables the incorporation of advertisement highlights for applications created by independent developers. Its unique feature lies in its execution of ads without the use of tracking measures or unwanted cookies. This way, your user can still get annoyed by advertisements without the nasty bits, and therefore you get a free "Remove Ads" selling point for your premium tier.
 
-**These ads do NOT generate revenue or track anything**
+Show another indie developer’s app at a natural break in your SwiftUI app. Billboard picks an eligible listing on the device, uses its App Store icon for color, and draws the ad with native views. There’s no impression counter, click redirect, revenue share or account to set up.
 
-### In Short:
-- 🚫 No tracking/cookies
-- 📲 Customizable Ad overlay in SwiftUI
-- 🔧 Flexible configuration
-- 🎨 Use the default list of high-quality Ads or use your own source
-- 🌈 Various Ad types
-- 🎁 Ideal to get an ad-free premium tier.
-
+[Submit an app](https://billboard-modum.vercel.app) · [Try the sample](Example/BillboardSample.xcodeproj) · [Integration prompt](Documentation/Integration.md) · [Migrate from 1.x](#moving-from-1x)
 
 ## Installation
-Ready to use on iOS 16+, tvOS 17+ and visionOS 1+.
 
-1. In Xcode, select **Add Packages…** from the File menu.
-2. Enter `https://github.com/hiddevdploeg/Billboard` in the search field.
-3. Click **Add Package** (Set the Dependency Rule to Up to Next Major Version)
-4. After adding the package, you will be able to import Billboard in your project by using.
+**Billboard 2 preview** requires Swift 6.2 and Apple OS 26.0 or later. The latest 1.x release uses the [original feed](https://billboard-source.vercel.app/ads.json). Its lineup stays fixed.
+
+1. Choose **File → Add Package Dependencies** in Xcode and enter `https://github.com/hiddevdploeg/Billboard.git`.
+2. For the preview, select **Branch** and enter `codex/billboard-2`. Pin the reviewed revision for reproducible builds.
+3. Add the **Billboard** product to your main app target and `import Billboard`.
+
+To try it without changing your project, open [BillboardSample.xcodeproj](Example/BillboardSample.xcodeproj). Run **BillboardSample** and select a design. The sample uses the live Helm listing, so it needs network access. You can also pass `--style=pop` as a launch argument.
 
 ```swift
 import Billboard
-```
+import SwiftUI
 
-## How to display an Ad
+struct ExampleView: View {
+    @State private var showAd = false
 
-Billboard provides an easy way to present an ad overlay on any SwiftUI `View`. Here's a simple example:
-
-```swift
-
-@State private var showRandomAdvert = false
-
-ContentView()
-    .showBillboard(when: $showRandomAdvert) {
-        // Replace this view with your Paywall
-        Text("Your Paywall goes here")
-    }
-
-```
-
-Alternatively, you can customize the `BillboardView` and position it in any way that suits your app. This view takes a `BillboardAd`, a `BillboardConfiguration` (Optionally), and a view that represents your paywall:
-
-```swift
-
-@State private var advertisement: BillboardAd? = nil
-@StateObject var viewModel = BillboardViewModel()
-
-
-ContentView()
-    .task {
-        let newAdvert = try? await viewModel.fetchRandomAd()
-        advertisement = newAdvert
-    }   
-    .fullScreenCover(item: $advertisement) { advert in
-        BillboardView(advert: advert, paywall: { Text("Paywall") })
-    }
-
-```
-
-**TIP**: When you're running a debug version of your app you can tap on the timer to show a dismiss button right away.
-![Examples@2x](https://github.com/hiddevdploeg/Billboard/assets/5016984/b9b9fdc4-5da0-47d7-8ae2-3c22c874620b)
-
-
-## BillboardBannerView
-
-If you don't fancy a fullscreen view but prefer a smaller banner to display within your content you can do that now too! Simple add a `BillboardBannerView` wherever you like. 
-
-```swift
-@State private var advert: BillboardAd? = nil
-ContentView()
-    .safeAreaInset(edge: .bottom) {
-        if let advert {
-            BillboardBannerView(advert: advert)
-                .padding()
-        }
-    }
-```
-
-By default it comes with a shadow, which you can opt-out from by changing the `includeShadow` value. Here's an example on how you could include a `BillboardBannerView` in your list:
-
-```swift
-@State private var advert: BillboardAd? = nil
-
-List {
-    if let advert {
-        Section {
-            BillboardBannerView(advert: advert, includeShadow: false)
-                .listRowBackground(Color.clear)
-                .listRowInsets(.init(top: 0, leading: 0, bottom: 0, trailing: 0))
-        }
-    }
-    
-    // Rest of the list...
-}
-
-```
-
-You can also hide the dismiss button to have a persistent banner, by adding `hideDismissButtonAndTimer: true` to your `BillboardBannerView`.
-
-![BillboardBannerExamples](https://github.com/hiddevdploeg/Billboard/assets/5016984/259603dd-3160-4552-a3da-990ecb33afd4)
-
-## Configuration
-
-Billboard lets you define some configurations to fit your needs better.
-
-``` swift
-public struct BillboardConfiguration {
-    
-    /// The URL pointing to the JSON in the `BillboardAdResponse` format.
-    public let adsJSONURL: URL?
-    
-    /// Enable or disable haptics
-    public let allowHaptics: Bool
-    
-    /// The duration of the advertisement
-    public let duration: TimeInterval
-    
-    /// Provide a list of Apple ID's that you want to exclude from showing up (e.g. your own app)
-    public let excludedIDs : [String]
-    
-    public init(adsJSONURL: URL? = URL(string:"https://billboard-source.vercel.app/ads.json"),
-                allowHaptics: Bool = true,
-                advertDuration: TimeInterval = 15.0, excludedIDs: [String] = []) {
-        self.adsJSONURL = adsJSONURL
-        self.allowHaptics = allowHaptics
-        self.duration = advertDuration
-        self.excludedIDs = excludedIDs
+    var body: some View {
+        Button("Show an example ad") { showAd = true }
+            .showBillboard(when: $showAd)
     }
 }
 ```
 
-This also allows you to use your own source of ads that follow the `BillboardAdResponse` format.
+Your app decides when an ad is appropriate. Skip subscribers and sensitive flows. The modifier clears the binding after dismissal, when loading fails or when no ad qualifies. Set it to `false` to cancel a request. No credentials, custom images or App Tracking Transparency prompt are required by Billboard.
+
+## Designs
+
+[Compare all six designs](Documentation/Images/designs.jpg) or open [the local gallery](Documentation/Gallery.html) after cloning.
+
+The six iPhone captures below use the same Helm listing. Apple’s simulator displays **Developer Preview** inside the native StoreKit overlay. Each example includes the optional host paywall button. The smaller images are native SwiftUI banners in persistent mode.
+
+| Aurora | Blueprint | Ticket |
+| :---: | :---: | :---: |
+| ![Aurora with flowing light, centered rounded title and Helm icon](Documentation/Images/aurora.jpg) | ![Blueprint with fine drafting lines and monospaced category](Documentation/Images/blueprint.jpg) | ![Ticket with a perforated card and condensed type](Documentation/Images/ticket.jpg) |
+| ![Aurora banner](Documentation/Images/aurora-banner.png) | ![Blueprint banner](Documentation/Images/blueprint-banner.png) | ![Ticket banner](Documentation/Images/ticket-banner.png) |
+
+| Folio | Pop | Velocity |
+| :---: | :---: | :---: |
+| ![Folio with engraved lines and an italic serif title](Documentation/Images/folio.jpg) | ![Pop with a halftone burst and wide black lettering](Documentation/Images/pop.jpg) | ![Velocity with angled light trails and compressed capitals](Documentation/Images/velocity.jpg) |
+| ![Folio banner](Documentation/Images/folio-banner.png) | ![Pop banner](Documentation/Images/pop-banner.png) | ![Velocity banner](Documentation/Images/velocity-banner.png) |
+
+`.automatic` uses the advertised app’s primary category. For example, Music gets Aurora, Developer Tools gets Blueprint, Travel gets Ticket, Books gets Folio, Games gets Pop and Sports gets Velocity. Unknown categories use Aurora. Set `style` to override the choice for either format.
+
+## Choose eligible apps
 
 ```swift
-
-@State private var showRandomAdvert = false
-
-let config = BillboardConfiguration(
-    adsJSONURL: URL(string: "YOUR-OWN-SOURCE"),
-    allowHaptics: false,
-    advertDuration: 30.0,
-    excludedIDs: ["1234567890"]
+let ads = BillboardConfiguration(
+    advertDuration: 15,
+    excludedIDs: ["1596487035"],          // Replace with your App Store ID.
+    categories: [.developerTools, .music],
+    style: .automatic,
+    maximumAgeRating: .fourPlus,
+    allowsMotion: true
 )
-
-ContentView()
-    .showBillboard(when: $showRandomAdvert, configuration: config) {
-        // Replace this view with your Paywall
-        Text("Your Paywall goes here")
-    }
-
 ```
 
+Exclude numeric App Store IDs as strings. Omit `categories` to allow all categories. An empty array allows none. Exclusions always win. The default maximum age rating is **4+**. Choose a limit appropriate for your app and audience. A rating filter alone cannot make third-party advertising appropriate for a children’s app.
 
-## BillboardAdResponse
-Here's an example of how your source list could look like.
+### Full screen and optional paywall
 
-```json
-{
-  "ads" : [
-    {
-      "appStoreID" : "1574243765",
-      "name" : "NowPlaying",
-      "title": "Learn everything about any song",
-      "description" : "A music companion app that lets you discover the stories behind and song, album or artist.",
-      "media": "https://pub-378e0dd96b5343108a04317ebddebb4e.r2.dev/nowplaying.png",
-      "backgroundColor" : "344442",
-      "textColor" : "EFDED7",
-      "tintColor" : "EFDED7",
-      "fullscreen": false,
-      "transparent": true,
-      "adCategory": "music"
-    }
-  ]
+```swift
+// Attach one modifier to a stable view in your app.
+.showBillboard(when: $showAd, configuration: ads)
+
+// Supply your existing upgrade view to show Remove Ads.
+.showBillboard(when: $showAd, configuration: ads) {
+    MyUpgradeView()
 }
-
 ```
 
-![Ad Example@2x](https://github.com/hiddevdploeg/Billboard/assets/5016984/0351d110-1f51-45ab-9d61-497d87653dfa)
+The trailing closure owns the purchase experience. Without it the button disappears. Stop requesting ads and clear `showAd` when the user upgrades. On supported platforms the native App Store overlay gets out of the way for the paywall or the ad information sheet.
 
+**Countdown.** The default duration is 15 seconds. In Debug, tap the timer to reveal Close early. In Release, Close appears after the countdown. Set `advertDuration: 0` for immediate Close. Durations are bounded to 0–60 seconds. `allowHaptics: false` disables the iOS dismissal-ready feedback. The information and report actions are available during the countdown.
 
-## Ad Guidelines & Requirements
-Submit your app to be featured as an Ad for everyone using the Billboard package to display Advertisements.
-Each ad will be reviewed before inclusion.
+Review [App Review Guideline 2.5.18](https://developer.apple.com/app-store/review/guidelines/#software-requirements) for each placement. Apple requires accessible, visible dismissal controls for interrupting ads. A delayed Close can create review risk. Use immediate Close for placements that need it.
 
-**[You can submit your app here](https://forms.gle/nWV4dT3taBF62WXbA)**
+### Inline
 
-Feel free to use the [Billboard template for Figma](https://www.figma.com/community/file/1257700620161188779) to tweak and preview the promo.
+```swift
+BillboardBanner(configuration: ads)
+```
 
-### Ad Requirements
-- **Apple ID of App**: The Apple ID is a 9- or 10-digit number found in your App Store URL or in App Store Connect.
-- **Name of App**: The name of the app you're promoting
-- **Title**: The advertisement headline (maximum 25 characters).
-- **Description**: The advertisement description (maximum 140 characters).
-- **Media**: The image used in your advertisement.
+For an existing placement that fetches its own ad, use `try await BillboardViewModel.fetchRandomAd(configuration: ads)` and pass the **same configuration** to the view.
 
-### Media Guidelines
-- Image should be a minimum of 1280x1280 in resolution.
-- The image should not contain any text outside of the visual content.
-- Avoid using your App Icon as the image (as it's already displayed by default).
-- Provide an image with no background or has a single color (avoid gradients).
-- Photos are allowed as well but will be displayed differently.
-- Try and submit an evergreen image that represents your app, show it's good practice to avoid showing UI that gets outdated fast. 
+```swift
+if let bannerAd {
+    BillboardBannerView(
+        advert: bannerAd,
+        config: ads,
+        hideDismissButtonAndTimer: true
+    )
+}
+```
 
-## Ad Types
-The media of an ad will be displayed covering the whole view when `BillboardAd.fullscreen` is set to `true`. This works great if the media is a photo instead of a visual. Please consider that the photo's subject must be in the center, which will ensure it's always visible.
+Use persistent mode only for nonblocking inline content. Dismissible banners use the same countdown as full-screen ads. `BillboardView(advert:config:)` is available when your host already presents its own sheet. `fetchAllAds()` returns the validated catalog for inspection. Use `fetchRandomAd` for filtered placements.
 
-![AdTypes@2x](https://github.com/hiddevdploeg/Billboard/assets/5016984/c7e2f96a-6368-4807-9c81-7dddd008d5ad)
+## Platform and accessibility behavior
 
+| Target from version 26 | Experience |
+| --- | --- |
+| iPhone, iPad, Mac Catalyst and visionOS | Full-screen cover and SwiftUI’s [native StoreKit overlay](https://developer.apple.com/documentation/swiftui/view/appstoreoverlay%28ispresented%3Aconfiguration%3A%29). Tap a banner for the same presenter. |
+| macOS | Resizable sheet and direct App Store link. Enable outgoing network connections in a sandboxed host. |
+| tvOS | Full-screen presentation with a QR action for the store or report form. `url.qrCodeView` remains available. |
+| watchOS | Compiles with the shared package. Ad requests return empty without making network requests. |
 
+Keep advertising out of widgets, extensions, App Clips, notifications and watch apps. The package checks the main bundle and fails closed in detected extensions and App Clips. Only link it to eligible targets.
 
-## FAQ
-### Which Ads are presented when I use the default config
-You'll find a list of all currently used ads in the example app.
+The small **AD** capsule opens an explanation and **Report this ad**. Text scales with Dynamic Type and scrolls when needed. VoiceOver labels identify the countdown, close action, advertised app and disclosure. Decorative motion settles within 4.5 seconds. Reduce Motion or `allowsMotion: false` shows a still background and a numeric countdown. Inline backgrounds stay still.
 
-## Special thanks to
-[tundsdev](https://twitter.com/tundsdev) for CachedImage implementation
+## Privacy and submission
 
-## Authors
-This library is created by [Hidde van der Ploeg](https://hidde.design). Feel free to reach out on [Twitter](https://twitter.com/hiddevdploeg) or [Mastodon](https://mastodon.design/@hidde).
+[Search for your app or paste its App Store link](https://billboard-modum.vercel.app). Confirm you have permission to promote it. The site suggests the first complete sentence of the listing. You can edit or clear it. No account, custom artwork or reciprocal advertising is required. The optional email is for manual review and is deleted when a decision is made.
 
-## License
-Billboard is available under the MIT license.
+An optional [App Store Connect campaign link](https://developer.apple.com/help/app-store-connect-analytics/acquisition/campaign-links/) must match the selected app. Only Apple’s `pt` and `ct` values travel with the listing. These tokens are public, so keep personal data out of them. Apple handles attribution and reporting thresholds.
 
+- Every host requests the same [versioned catalog](https://billboard-modum.vercel.app/api/v2/ads.json). Selection and filters stay on the device. Changes normally reach fresh requests within a minute.
+- Apple serves icons and StoreKit content. If the listing was verified in a different storefront, the package checks availability and the local rating with Apple. A failed check skips that placement.
+- Billboard’s HTTP client uses ephemeral sessions, no cookie or credential storage, no redirects and bounded responses. The package shares concurrent catalog requests and retains a small, in-memory icon cache. No advertising identifier, analytics SDK, persistent user profile or click proxy is involved.
+- Network providers still process ordinary requests, including IP addresses. Review the [privacy notice](https://billboard-modum.vercel.app/privacy) and your own app’s disclosures before shipping.
 
-    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
-    FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
-    COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
-    IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
-    CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+## Moving from 1.x
+
+Keep the 1.x dependency for older OS targets or the original fixed lineup. New approvals affect the website and 2.x catalog only.
+
+The existing `.showBillboard(when:configuration:)` modifier, trailing paywall, `advertDuration`, `excludedIDs`, `fetchRandomAd(excludedIDs:)` and persistent banner calls remain available. Replace any old model construction, direct media rendering, countdown view or stateful view model usage with the selection API and SwiftUI views above. `BillboardAd.id` is now the numeric App Store ID string. `appStoreLink` is a validated nonoptional URL. Categories use `AdCategory` values.
+
+A custom `adsJSONURL` must be a trusted HTTPS endpoint returning the [v2 format](Documentation/Integration.md#custom-catalogs). The old image-based JSON has a different schema.
+
+## Verification
+
+Run `swift test`, `swift test -c release` and `Scripts/build-sample.sh`. Tests are offline by default. Set `BILLBOARD_LIVE=1` to check the public catalog and Helm artwork on macOS. See [the integration checklist](Documentation/Integration.md) for device testing.
+
+[MIT license](LICENSE) · App names and icons belong to their respective owners.
