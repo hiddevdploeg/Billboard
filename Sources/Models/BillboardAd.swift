@@ -70,6 +70,9 @@ public struct BillboardAd: Identifiable, Hashable, Sendable, Decodable {
     }
   }
 
+  /// Migrated listings keep their original 1.x headline. New listings can use the app name.
+  var posterHeadline: String { title ?? name }
+
   // App Store names often append a subtitle after the product name.
   var bannerName: String {
     guard let separator = name.range(of: ": "), separator.lowerBound > name.startIndex else {

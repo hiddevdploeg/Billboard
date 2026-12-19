@@ -18,11 +18,13 @@
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .largeTitle) private var heading: CGFloat = 34
-    @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 17
+    #if os(tvOS)
+      @ScaledMetric(relativeTo: .title2) private var heading: CGFloat = 44
+    #else
+      @ScaledMetric(relativeTo: .title2) private var heading: CGFloat = 26
+    #endif
 
     private var palette: Palette { artwork?.palette ?? Palette() }
-    private var blueprint: Bool { style == .blueprint }
     private var ticket: Bool { style == .ticket }
 
     var body: some View {
@@ -107,11 +109,15 @@
     }
 
     private var page: some View {
-      ViewThatFits(in: .vertical) {
-        content.fixedSize(horizontal: false, vertical: true)
-        ScrollView { content }
+      GeometryReader { bounds in
+        let wide = bounds.size.width >= 680 && !typeSize.isAccessibilitySize
+        ViewThatFits(in: .vertical) {
+          content(wide: wide).fixedSize(horizontal: false, vertical: true)
+          ScrollView { content(wide: wide) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .clipped()
       #if os(iOS) || os(visionOS)
         .padding(.bottom, presented ? 122 : 0)
       #endif
@@ -128,10 +134,6 @@
       .ignoresSafeArea()
     }
 
-    private var pop: Bool { style == .pop }
-    private var folio: Bool { style == .folio }
-    private var velocity: Bool { style == .velocity }
-    private var leading: Bool { blueprint || ticket || velocity || folio }
     private var ink: Color {
       switch style {
       case .airtime: Color(red: 0.13, green: 0.12, blue: 0.11)
@@ -144,66 +146,22 @@
         ? BillboardStyle.champagne : style.lightPaper ? palette.color(0.36) : palette.color(1, 0.13)
     }
 
-    private var content: some View {
-      VStack(alignment: leading ? .leading : .center, spacing: 0) {
-        masthead
-        copy
-        if ticket {
-          Perforation().stroke(style: StrokeStyle(lineWidth: 1.5, dash: [5, 5]))
-            .foregroundStyle(palette.color(0.49, 0.6)).frame(height: 1)
-            .overlay {
-              HStack {
-                Circle().frame(width: 24, height: 24)
-                Spacer()
-                Circle().frame(width: 24, height: 24)
-              }.padding(.horizontal, -36).foregroundStyle(palette.color(0.46))
-            }.padding(.vertical, 27)
-        }
-        #if os(macOS) || os(tvOS)
-          StoreAction(ad: ad, presented: $presented) {
-            HStack(spacing: 8) {
-              #if os(tvOS)
-                Image(systemName: "qrcode")
-              #endif
-              Text("View on App Store", bundle: .module)
-              #if os(macOS)
-                Image(systemName: "arrow.up.right")
-              #endif
-            }
-            .font(.headline)
-            .foregroundStyle(ink)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-          }
-          .buttonStyle(.plain)
-          .padding(.horizontal, 7)
-          .background(pop ? .white : ink.opacity(0.12), in: Capsule())
-          .padding(.top, ticket ? 0 : 28)
-          .frame(maxWidth: .infinity, alignment: leading ? .leading : .center)
+    // The 1.x layout pairs artwork with a single block of copy. Keep the same
+    // reading order and controls across designs, including when text grows.
+    private func content(wide: Bool) -> some View {
+      let layout =
+        wide
+        ? AnyLayout(HStackLayout(spacing: 40))
+        : AnyLayout(VStackLayout(spacing: 18))
+      return layout {
+        #if os(tvOS)
+          copy
+          illustration
         #else
-          if ticket {
-            HStack {
-              Text("App Store", bundle: .module).font(.subheadline.bold())
-              Spacer()
-              Text("\(ad.minimumAge)+").font(.body.monospaced().bold())
-            }.foregroundStyle(palette.color(0.4))
-          }
-          if !presented {
-            StoreAction(ad: ad, presented: $presented) {
-              Text("View on App Store", bundle: .module).font(.headline)
-                .frame(minHeight: 44)
-            }
-            #if os(visionOS)
-              .buttonStyle(.bordered)
-            #else
-              .buttonStyle(.glass)
-            #endif
-            .padding(.top, 20)
-          }
+          illustration
+          copy
         #endif
       }
-
-      .multilineTextAlignment(leading ? .leading : .center)
       .padding(.horizontal, 24)
       .padding(.vertical, ticket ? 28 : 18)
       .foregroundStyle(ink)
@@ -211,14 +169,13 @@
         if ticket {
           RoundedRectangle(cornerRadius: 32, style: .continuous)
             .fill(palette.color(1, 0.032))
+            .shadow(color: .black.opacity(0.2), radius: 18, y: 9)
         } else if opaque || contrast == .increased || typeSize.isAccessibilitySize {
           RoundedRectangle(cornerRadius: 28).fill(
             style.lightBackground ? Color.white : palette.color(0.14))
         }
       }
-      .clipShape(RoundedRectangle(cornerRadius: ticket ? 32 : 0).inset(by: ticket ? 0 : -28))
-      .shadow(color: ticket ? .black.opacity(0.2) : .clear, radius: 18, y: 9)
-      .frame(maxWidth: ticket ? 430 : 490)
+      .frame(maxWidth: wide ? 940 : ticket ? 430 : 490)
       .padding(.horizontal, ticket ? 24 : 6)
       .padding(.vertical, 24)
       .frame(maxWidth: .infinity)
@@ -228,25 +185,14 @@
       AppIcon(artwork: artwork, size: size).shadow(color: .black.opacity(0.21), radius: 14, y: 8)
     }
 
-    @ViewBuilder private var masthead: some View {
+    @ViewBuilder private var illustration: some View {
       switch style {
-      case .ticket:
-        HStack(alignment: .center, spacing: 14) {
-          icon(80)
-          VStack(alignment: .leading, spacing: 4) {
-            InfoButton(ad: ad, tint: accent, open: $info)
-            category
-          }
-          Spacer(minLength: 0)
-        }.padding(.bottom, 24)
       case .pop:
         icon(128)
           .padding(7)
           .background(.white, in: RoundedRectangle(cornerRadius: 36, style: .continuous))
           .shadow(color: palette.color(0.36).opacity(0.18), radius: 12, y: 8)
           .rotationEffect(.degrees(-7))
-          .padding(.bottom, 28)
-        metadata.padding(.bottom, 6)
       case .airtime:
         icon(114)
           .background {
@@ -255,78 +201,94 @@
             )
             .frame(width: 200, height: 150).accessibilityHidden(true)
           }
-          .padding(.bottom, 26)
-        metadata.padding(.bottom, 6)
+          .padding(.vertical, 10)
       case .nocturne:
         icon(92)
           .background { NocturneFrame().frame(width: 166, height: 186) }
-          .padding(.vertical, 50)
-        metadata.padding(.bottom, 8)
-      case .folio:
-        HStack(alignment: .bottom) {
-          icon(84)
-          Spacer()
-          InfoButton(ad: ad, tint: accent, open: $info)
-        }
-        Rectangle().frame(height: 1.5).padding(.top, 21)
-        category.padding(.top, 12).padding(.bottom, 24)
-      case .velocity:
-        icon(102).padding(.bottom, 26)
-        HStack(spacing: 8) {
-          InfoButton(ad: ad, tint: accent, open: $info)
-          category
-        }.padding(.bottom, 2)
+          .frame(width: 166, height: 186)
+      case .ticket:
+        icon(104)
       default:
-        icon(124).frame(maxWidth: .infinity).padding(.bottom, 27)
-        metadata.padding(.bottom, 5)
+        icon(124)
       }
     }
 
-    private var metadata: some View {
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: 10) {
-          InfoButton(ad: ad, tint: accent, open: $info)
-          category
-        }
-        VStack {
-          InfoButton(ad: ad, tint: accent, open: $info)
-          category
-        }
-      }
+    private var perforation: some View {
+      Perforation()
+        .stroke(style: StrokeStyle(lineWidth: 1.5, dash: [5, 5]))
+        .foregroundStyle(palette.color(0.49, 0.6))
+        .frame(height: 1)
+        .accessibilityHidden(true)
     }
 
     private var copy: some View {
-      VStack(alignment: leading ? .leading : .center, spacing: 0) {
-        style.title(ad.name, size: heading)
-          .accessibilityLabel(Text(verbatim: ad.name))
-          .textCase(velocity ? .uppercase : nil)
+      #if os(tvOS)
+        let alignment = HorizontalAlignment.leading
+      #else
+        let alignment = HorizontalAlignment.center
+      #endif
+      return VStack(alignment: alignment, spacing: 0) {
+        HStack(spacing: 6) {
+          if ticket && alignment == .center { perforation }
+          InfoButton(ad: ad, tint: accent, open: $info)
+          if ticket { perforation }
+        }
+        style.title(ad.posterHeadline, size: heading)
+          .accessibilityLabel(Text(verbatim: ad.posterHeadline))
+          .accessibilityValue(Text(verbatim: ad.posterHeadline == ad.name ? "" : ad.name))
+          .textCase(style == .velocity ? .uppercase : nil)
           .tracking(style.tracking)
           .accessibilityAddTraits(.isHeader)
           .fixedSize(horizontal: false, vertical: true)
-        if !ad.description.isEmpty {
-          Text(ad.description)
-            .font(
-              .system(
-                size: bodySize, weight: pop ? .medium : .regular,
-                design: folio ? .serif : pop ? .rounded : .default)
-            )
+        if !ad.description.isEmpty && ad.description != ad.posterHeadline {
+          Text(verbatim: ad.description)
+            .font(.system(.body, design: style == .folio ? .serif : .rounded))
             .foregroundStyle(ink.opacity(style == .nocturne || style == .airtime ? 0.82 : 1))
-            .lineSpacing(folio || style == .nocturne ? 4 : 3)
-            .padding(.top, folio ? 18 : 13)
+            .lineSpacing(2)
+            .padding(.top, 6)
             .fixedSize(horizontal: false, vertical: true)
         }
+        storeAction
       }
-      .frame(maxWidth: .infinity, alignment: leading ? .leading : .center)
+      .multilineTextAlignment(alignment == .leading ? .leading : .center)
+      .frame(maxWidth: 640, alignment: Alignment(horizontal: alignment, vertical: .center))
     }
 
-    private var category: some View {
-      Text(ad.category == .none ? "App Store" : ad.category.title)
-        .font(style.caption)
-        .textCase(blueprint || velocity || folio || style == .nocturne ? .uppercase : nil)
-        .tracking(style == .nocturne ? 2.7 : blueprint || folio ? 1.6 : velocity ? 0.9 : 0)
-        .foregroundStyle(accent)
-        .multilineTextAlignment(.leading)
-        .fixedSize(horizontal: false, vertical: true)
+    @ViewBuilder private var storeAction: some View {
+      #if os(macOS) || os(tvOS)
+        StoreAction(ad: ad, presented: $presented) {
+          HStack(spacing: 8) {
+            #if os(tvOS)
+              Image(systemName: "qrcode")
+            #endif
+            Text("View on App Store", bundle: .module)
+            #if os(macOS)
+              Image(systemName: "arrow.up.right")
+            #endif
+          }
+          .font(.headline)
+          .foregroundStyle(ink)
+          .padding(.horizontal, 12)
+          .frame(minHeight: 44)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 7)
+        .background(style == .pop ? .white : ink.opacity(0.12), in: Capsule())
+        .padding(.top, 24)
+      #else
+        if !presented {
+          StoreAction(ad: ad, presented: $presented) {
+            Text("View on App Store", bundle: .module).font(.headline)
+              .frame(minHeight: 44)
+          }
+          #if os(visionOS)
+            .buttonStyle(.bordered)
+          #else
+            .buttonStyle(.glass)
+          #endif
+          .padding(.top, 20)
+        }
+      #endif
     }
   }
 #endif

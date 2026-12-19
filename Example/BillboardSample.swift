@@ -46,8 +46,8 @@ struct SampleView: View {
             }
             Text(
               style == .automatic
-                ? "\(selected.category.title) uses \(style.resolved(for: selected.category).rawValue.capitalized)."
-                : "All categories use \(style.rawValue.capitalized)."
+                ? "Automatically selected \(style.resolved(for: selected.category).rawValue.capitalized)."
+                : "Using \(style.rawValue.capitalized) for every app."
             )
             .font(.subheadline).foregroundStyle(.secondary)
             BillboardBannerView(advert: selected, config: configuration)

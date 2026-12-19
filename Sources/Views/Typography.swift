@@ -44,11 +44,12 @@
     }
 
     /// The website pairs a bold sans headline with a vermilion serif accent.
-    /// Keep the App Store title intact for VoiceOver and for names without word breaks.
+    /// Keep the headline intact for VoiceOver and for titles without word breaks.
     func title(_ name: String, size: CGFloat) -> Text {
       let font = headline(size: size)
       guard self == .airtime,
-        let split = name.range(of: ": ")?.upperBound ?? name.range(of: " for ")?.upperBound
+        let split = name.range(of: ": ")?.upperBound ?? name.range(of: ", ")?.upperBound
+          ?? name.range(of: " for ")?.upperBound
           ?? name.lastIndex(of: " ").map({ name.index(after: $0) }),
         split < name.endIndex
       else { return Text(verbatim: name).font(font) }
@@ -59,17 +60,6 @@
         )
         .foregroundStyle(Self.vermilion)
       return Text("\(first)\n\(second)")
-    }
-
-    var caption: Font {
-      switch self {
-      case .nocturne: .system(.caption2, weight: .medium).width(.expanded)
-      case .airtime: .system(.subheadline, weight: .semibold)
-      case .folio: .system(.caption, design: .serif, weight: .semibold)
-      case .blueprint, .ticket: .system(.caption, design: .monospaced, weight: .semibold)
-      case .velocity: .system(.caption, weight: .heavy).width(.expanded).italic()
-      case .aurora, .automatic, .pop: .system(.subheadline, design: .rounded, weight: .bold)
-      }
     }
   }
 #endif

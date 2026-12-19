@@ -50,6 +50,8 @@ Open [BillboardSample.xcodeproj](Example/BillboardSample.xcodeproj) and run **Bi
 
 ## Designs
 
+Full-screen ads follow the 1.x layout. The app artwork appears above the **AD** badge, headline and description, or beside the copy on wider screens. Categories guide selection and styling and stay off the ad.
+
 **Automatic by default.** Omit `style` or use `.automatic` to match each app’s primary App Store category. To keep one design, pass it in `BillboardConfiguration`. A fixed style changes the appearance of every eligible app. Your filters still decide which apps can appear. Changing the style alone keeps the current listing and its countdown.
 
 ```swift
@@ -71,7 +73,7 @@ Button("Show example") { showAd = true }
 
 | Aurora | Blueprint | Ticket | Velocity |
 | :---: | :---: | :---: | :---: |
-| ![Dark Noise in Aurora with waves of light behind the icon and a rounded title](Documentation/Images/aurora-iphone.webp) | ![Helm in Blueprint with drafting lines and a monospaced category](Documentation/Images/blueprint-iphone.webp) | ![Tripsy in Ticket with a perforated card and condensed type](Documentation/Images/ticket-iphone.webp) | ![Workout Stats in Velocity with angled light trails and compressed capitals](Documentation/Images/velocity-iphone.webp) |
+| ![Dark Noise in Aurora with waves of light behind the icon and a rounded title](Documentation/Images/aurora-iphone.webp) | ![Helm in Blueprint with drafting lines behind the icon and a centered headline](Documentation/Images/blueprint-iphone.webp) | ![Tripsy in Ticket with a perforated card and condensed type](Documentation/Images/ticket-iphone.webp) | ![Workout Stats in Velocity with angled light trails and compressed capitals](Documentation/Images/velocity-iphone.webp) |
 | ![Dark Noise in an Aurora banner](Documentation/Images/aurora-banner.png) | ![Helm in a Blueprint banner](Documentation/Images/blueprint-banner.png) | ![Tripsy in a Ticket banner](Documentation/Images/ticket-banner.png) | ![Workout Stats in a Velocity banner](Documentation/Images/velocity-banner.png) |
 
 ### Automatic styles by category

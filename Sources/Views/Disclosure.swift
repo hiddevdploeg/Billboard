@@ -119,12 +119,9 @@
             .frame(minWidth: 44, minHeight: 44, alignment: .bottomLeading)
             .contentShape(Rectangle())
         } else {
-          HStack(spacing: 5) {
-            BillboardAdInfoLabel(tint: tint)
-            Image(systemName: "info.circle").font(.footnote.bold()).foregroundStyle(tint)
-          }
-          .frame(minWidth: 44, minHeight: 44)
-          .contentShape(Rectangle())
+          BillboardAdInfoLabel(tint: tint)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
         }
       }
       .buttonStyle(.plain)

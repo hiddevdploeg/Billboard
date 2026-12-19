@@ -38,9 +38,10 @@ private func feed(_ content: String) -> Data {
   }
 }
 
-@Test func inlineCopy() throws {
+@Test func adCopy() throws {
   let oldCatalog = try parse()
   #expect(oldCatalog.bannerHeadline == oldCatalog.description)
+  #expect(oldCatalog.posterHeadline == oldCatalog.name)
   let listing = fixture.replacingOccurrences(
     of: "Helm for App Store Connect", with: "NowPlaying: Music Discovery")
   func withTitle(_ value: String) throws -> BillboardAd {
@@ -49,6 +50,7 @@ private func feed(_ content: String) -> Data {
         of: "\"description\":", with: "\"title\":\(value),\"description\":"))
   }
   let original = try withTitle(#""Learn everything about any song""#)
+  #expect(original.posterHeadline == "Learn everything about any song")
   #expect(original.bannerName == "NowPlaying")
   #expect(original.bannerHeadline == "Learn everything about any song")
   #expect(original.name == "NowPlaying: Music Discovery")
@@ -61,6 +63,7 @@ private func feed(_ content: String) -> Data {
     #expect(invalid.bannerHeadline == oldCatalog.description)
   }
   #expect(try withTitle(#""NowPlaying""#).bannerHeadline == oldCatalog.description)
+  #expect(try withTitle(#""NowPlaying""#).posterHeadline == "NowPlaying")
   let blank = try parse(fixture.replacingOccurrences(of: oldCatalog.description, with: ""))
   #expect(blank.bannerHeadline == blank.name)
 }
@@ -200,6 +203,35 @@ private actor Counter {
     let narrow = measure(.ticket, 15, width: 280, type: .accessibility3)
     #expect(narrow.width == 280 && narrow.height > reference.height)
     #expect(narrow == measure(.pop, 0, width: 280, type: .accessibility3))
+  }
+
+  @MainActor
+  @Test func categoryDoesNotChangeAdContent() throws {
+    _ = NSApplication.shared
+    let original = try parse()
+    let unknown = try parse(fixture.replacingOccurrences(of: "6026", with: "9999"))
+    #expect(original.category != unknown.category)
+    // Render with a fixed style so a new category cannot introduce a label in either placement.
+    func pixels(for ad: BillboardAd, style: BillboardStyle) throws -> Data {
+      let previews = VStack(spacing: 0) {
+        Poster(ad: ad, artwork: nil, style: style, allowsMotion: false, close: {}, upgrade: nil)
+          .frame(width: 390, height: 710)
+        Banner(ad: ad, artwork: nil, style: style, duration: 0, close: {}).frame(width: 390)
+      }.environment(\.dynamicTypeSize, .large).environment(\.colorScheme, .light)
+      let image = try #require(ImageRenderer(content: previews).cgImage)
+      return try #require(image.dataProvider?.data) as Data
+    }
+    for style in BillboardStyle.allCases where style != .automatic {
+      let baseline = try pixels(for: original, style: style)
+      let changed = try pixels(for: unknown, style: style)
+      // Ignore imperceptible rounding differences in antialiased curves.
+      let matches =
+        baseline == changed
+        || baseline.elementsEqual(changed) {
+          abs(Int($0) - Int($1)) <= 2
+        }
+      #expect(matches, "Visible category in \(style.rawValue)")
+    }
   }
 
   @MainActor
