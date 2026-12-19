@@ -53,6 +53,8 @@ private func feed(_ content: String) -> Data {
 @Test func combinedFiltersAndRatings() throws {
   let ad = try parse()
   #expect(!BillboardConfiguration(excludedIDs: [ad.id], categories: [.developerTools]).allows(ad))
+  #expect(
+    BillboardConfiguration(categories: [.music]).selection != BillboardConfiguration().selection)
   #expect(!BillboardConfiguration(categories: [.music]).allows(ad))
   #expect(!BillboardConfiguration(categories: []).allows(ad))
   #expect(BillboardConfiguration(excludedIDs: ["7"], categories: [.developerTools]).allows(ad))
@@ -63,6 +65,13 @@ private func feed(_ content: String) -> Data {
   #expect(BillboardConfiguration(maximumAgeRating: .eighteenPlus).allows(older))
   #expect(AdCategory(genreID: 6023) == .foodAndDrink)
   #expect(AdCategory(genreID: 900001) == .none)
+}
+
+@Test func automaticStyleFollowsCategory() {
+  #expect(BillboardConfiguration().style == .automatic)
+  #expect(BillboardStyle.automatic.resolved(for: .education) == .airtime)
+  #expect(BillboardStyle.automatic.resolved(for: .photoAndVideo) == .nocturne)
+  #expect(BillboardStyle.automatic.resolved(for: .none) == .aurora)
   #expect(BillboardStyle.automatic.resolved(for: .developerTools) == .blueprint)
   #expect(BillboardStyle.automatic.resolved(for: .travel) == .ticket)
   #expect(BillboardStyle.automatic.resolved(for: .music) == .aurora)
@@ -72,7 +81,18 @@ private func feed(_ content: String) -> Data {
   #expect(
     Set(AdCategory.allCases.map { BillboardStyle.automatic.resolved(for: $0) })
       == Set(BillboardStyle.allCases.filter { $0 != .automatic }))
-  #expect(BillboardStyle.aurora.resolved(for: .finance) == .aurora)
+}
+
+@Test func fixedStyleOverridesEveryCategoryWithoutFiltering() throws {
+  let ad = try parse()
+  for style in BillboardStyle.allCases where style != .automatic {
+    let configuration = BillboardConfiguration(style: style)
+    #expect(configuration.allows(ad))
+    #expect(configuration.selection == BillboardConfiguration().selection)
+    for category in AdCategory.allCases {
+      #expect(configuration.style.resolved(for: category) == style)
+    }
+  }
 }
 
 private actor Counter {
@@ -112,12 +132,12 @@ private actor Counter {
 @MainActor
 @Test func hostIntegration() throws {
   let ad = try parse()
-  let cfg = BillboardConfiguration(excludedIDs: ["1596487035"])
+  let cfg = BillboardConfiguration(excludedIDs: ["1596487035"], style: .nocturne)
   _ = Text("Host").showBillboard(when: .constant(false))
   _ = Text("Host").showBillboard(when: .constant(false), configuration: cfg) { Text("Gold") }
-  _ = BillboardView(advert: ad)
+  _ = BillboardView(advert: ad, config: cfg)
   _ = BillboardBanner(configuration: cfg)
-  _ = BillboardBannerView(advert: ad, hideDismissButtonAndTimer: true)
+  _ = BillboardBannerView(advert: ad, config: cfg, hideDismissButtonAndTimer: true)
   #if !os(watchOS)
     _ = ad.appStoreLink.qrCodeView
     #expect(Artwork.decode(Data("invalid".utf8)) == nil)
@@ -137,8 +157,13 @@ private actor Counter {
     let data = try Data(contentsOf: URL(fileURLWithPath: icon))
     let artwork = try #require(Artwork.decode(data))
     #expect(artwork.image.width <= 384)
-    #expect(artwork.palette.hue > 0.48 && artwork.palette.hue < 0.7)
-    let ad = try parse()
+    let ad: BillboardAd
+    if let file = env["BILLBOARD_RENDER_AD"] {
+      ad = try parse(String(contentsOfFile: file, encoding: .utf8))
+    } else {
+      #expect(artwork.palette.hue > 0.48 && artwork.palette.hue < 0.7)
+      ad = try parse()
+    }
     func save(_ view: some View, as name: String) throws {
       _ = NSApplication.shared
       let host = NSHostingView(
@@ -158,6 +183,7 @@ private actor Counter {
       try png.write(to: directory.appending(path: name + ".png"))
     }
     for style in BillboardStyle.allCases where style != .automatic {
+      if let choice = env["BILLBOARD_RENDER_STYLE"], choice != style.rawValue { continue }
       try save(
         Poster(ad: ad, artwork: artwork, style: style, allowsMotion: true, close: {}, upgrade: {})
           .frame(width: 390, height: 710), as: style.rawValue + "-mac")
@@ -189,6 +215,10 @@ private actor Counter {
   #expect(BillboardConfiguration(advertDuration: .nan).duration == 15)
   #expect(BillboardConfiguration(advertDuration: .infinity).duration == 15)
   var timer = Countdown(defaults.duration)
+  #expect(timer.fraction(elapsed: 0) == 0)
+  #expect(timer.fraction(elapsed: 7.5) == 0.5)
+  #expect(timer.fraction(elapsed: 21) == 1)
+  #expect(Countdown(0).fraction(elapsed: 0) == 1)
   timer.advance(elapsed: 0.35)
   #expect(timer.seconds == 15 && !timer.finished)
   timer.advance(elapsed: 14.95)

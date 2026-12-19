@@ -39,42 +39,75 @@
       }
     }
 
-    // Radial two-colour screen print with large halftone dots near the corners.
+    // A few floating bubbles at the edges leave room for the icon and title.
     func drawPop(in ctx: inout GraphicsContext, size: CGSize, time: Double) {
       let w = size.width
       let h = size.height
-      let center = CGPoint(x: banner ? w * 0.10 : w / 2, y: h * (banner ? 0.48 : 0.34))
-      let radius = hypot(w, h)
       let page = Path(CGRect(origin: .zero, size: size))
-      ctx.fill(page, with: .color(palette.color(1, banner ? 0.12 : 0.53)))
-      for index in 0..<19 {
-        let angle = Double(index) * 2 * .pi / 19 + time * 0.09
-        var ray = Path()
-        ray.move(to: center)
-        for edge in [angle, angle + 0.14] {
-          ray.addLine(
-            to: CGPoint(x: center.x + cos(edge) * radius, y: center.y + sin(edge) * radius))
-        }
-        ray.closeSubpath()
+      ctx.fill(
+        page,
+        with: .linearGradient(
+          Gradient(colors: [
+            palette.color(1, 0.21), palette.color(1, 0.06), palette.color(1, 0.23, offset: 0.08),
+          ]),
+          startPoint: .zero, endPoint: .init(x: w * 0.3, y: h)))
+      let bubbles: [(Double, Double, Double)] =
+        banner
+        ? [(0.01, 0.05, 0.32), (0.91, 1.18, 0.42)]
+        : [
+          (-0.05, 0.31, 0.24), (0.23, 0.19, 0.044), (0.83, 0.27, 0.082),
+          (1.05, 0.12, 0.15), (0.88, 0.86, 0.16), (0.03, 0.94, 0.21), (0.22, 0.80, 0.052),
+        ]
+      for (index, (x, y, scale)) in bubbles.enumerated() {
+        let offset = Double(index) * 2.3
+        let radius = scale * min(w, h)
+        let cx = w * x + sin(time * 0.69 + offset) * radius * 0.22
+        let cy = h * y - time * radius * 0.13
+        let circle = Path(
+          ellipseIn: CGRect(x: cx - radius, y: cy - radius, width: 2 * radius, height: 2 * radius))
+        let tone = cos(offset) * 0.12
         ctx.fill(
-          ray,
-          with: .color(palette.color(banner ? 0.98 : 0.91, banner ? 0.24 : 0.91, offset: 0.055)))
+          circle,
+          with: .radialGradient(
+            Gradient(colors: [
+              .white, palette.color(1, 0.22, offset: tone), palette.color(0.96, 0.48, offset: tone),
+              palette.color(1, 0.13, offset: tone),
+            ]), center: .init(x: cx - radius * 0.35, y: cy - radius * 0.44), startRadius: 0,
+            endRadius: radius * 1.6))
+        ctx.stroke(circle, with: .color(.white.opacity(0.72)), lineWidth: 1)
       }
-      if banner { return }
-      let gap = max(10, w / 62)
-      var dots = Path()
-      for row in 0...Int(h / gap) {
-        let y = CGFloat(row) * gap
-        let x0 = row.isMultiple(of: 2) ? 0 : gap * 0.5
-        for x in stride(from: x0, to: w, by: gap) {
-          let distance = hypot(x - center.x, y - center.y)
-          let r = min(2.8, max(0, (distance / w - 0.18) * 5.2))
-          if r > 0.3 {
-            dots.addEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
-          }
-        }
+    }
+
+    func drawAirtime(in ctx: inout GraphicsContext, size: CGSize, time: Double) {
+      let page = Path(CGRect(origin: .zero, size: size))
+      ctx.fill(page, with: .color(Color(red: 0.98, green: 0.975, blue: 0.96)))
+      let x = size.width * (banner ? 0.1 : 0.5 + sin(time * 0.72) * 0.15)
+      let y = size.height * (banner ? 0.5 : 0.32)
+      ctx.fill(
+        page,
+        with: .radialGradient(
+          Gradient(colors: [palette.color(1, 0.6).opacity(0.21), .clear]),
+          center: CGPoint(x: x, y: y), startRadius: 0,
+          endRadius: min(size.width, size.height) * 0.62))
+    }
+
+    func drawNocturne(in ctx: inout GraphicsContext, size: CGSize, time: Double) {
+      let page = Path(CGRect(origin: .zero, size: size))
+      ctx.fill(page, with: .color(Color(red: 0.038, green: 0.041, blue: 0.061)))
+      let light = CGPoint(
+        x: size.width * (banner ? 0.08 : 0.5 + sin(time * 0.37) * 0.32),
+        y: size.height * (banner ? 0.5 : 0.26))
+      ctx.fill(
+        page,
+        with: .radialGradient(
+          Gradient(colors: [
+            palette.color(0.40, 0.72), palette.color(0.17, 0.46), .clear,
+          ]), center: light, startRadius: 0, endRadius: max(size.width, size.height) * 0.56))
+      if banner {
+        let border = Path(
+          roundedRect: CGRect(origin: .zero, size: size).insetBy(dx: 4, dy: 4), cornerRadius: 17)
+        ctx.stroke(border, with: .color(BillboardStyle.champagne.opacity(0.50)), lineWidth: 0.7)
       }
-      ctx.fill(dots, with: .color(.black.opacity(0.16)))
     }
 
     // Short parallel streaks slide into a sloping band, leaving clear space for the headline.
@@ -120,17 +153,4 @@
     }
   }
 
-  struct Burst: Shape {
-    func path(in rect: CGRect) -> Path {
-      var path = Path()
-      for i in 0..<32 {
-        let angle = Double(i) * Double.pi / 16
-        let r = min(rect.width, rect.height) * (i.isMultiple(of: 2) ? 0.5 : 0.38)
-        let p = CGPoint(x: rect.midX + cos(angle) * r, y: rect.midY + sin(angle) * r)
-        if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
-      }
-      path.closeSubpath()
-      return path
-    }
-  }
 #endif

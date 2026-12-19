@@ -1,19 +1,24 @@
 import Foundation
 
+/// Leave a placement on `.automatic` to match each app's category, or choose any one
+/// design to use it for every eligible app in that placement.
 public enum BillboardStyle: String, CaseIterable, Sendable {
-  case automatic, aurora, blueprint, ticket, folio, pop, velocity
+  case automatic, aurora, blueprint, ticket, folio, pop, velocity, airtime, nocturne
 
+  /// A fixed choice is returned unchanged, even when the category is unknown.
   public func resolved(for category: AdCategory) -> Self {
     guard self == .automatic else { return self }
     switch category {
     case .developerTools, .utilities, .finance, .productivity, .business, .reference, .medical,
-      .education, .graphicsAndDesign:
+      .graphicsAndDesign:
       return .blueprint
-    case .travel, .navigation, .foodAndDrink, .shopping: return .ticket
-    case .books, .news, .magazinesAndNewspapers, .lifestyle: return .folio
-    case .entertainment, .games, .stickers, .socialNetworking: return .pop
+    case .travel, .navigation, .foodAndDrink: return .ticket
+    case .books, .news, .magazinesAndNewspapers: return .folio
+    case .entertainment, .games, .stickers: return .pop
     case .sports, .health: return .velocity
-    default: return .aurora
+    case .education, .shopping, .socialNetworking: return .airtime
+    case .photoAndVideo, .lifestyle: return .nocturne
+    case .music, .weather, .none: return .aurora
     }
   }
 }
@@ -34,6 +39,8 @@ public struct BillboardConfiguration: Sendable, Equatable {
   public let allowHaptics: Bool
   public let excludedIDs: [String]
   public let categories: [AdCategory]
+  /// Defaults to `.automatic`. Use e.g. `BillboardConfiguration(style: .nocturne)`
+  /// to keep full-screen and inline ads in the same style regardless of category.
   public let style: BillboardStyle
   public let maximumAgeRating: BillboardAgeRating
   public let allowsMotion: Bool
@@ -52,6 +59,21 @@ public struct BillboardConfiguration: Sendable, Equatable {
     self.style = style
     self.maximumAgeRating = maximumAgeRating
     self.allowsMotion = allowsMotion
+  }
+
+  /// A style change should redraw the current ad without fetching a new one
+  /// or restarting its countdown.
+  struct Selection: Equatable {
+    let url: URL
+    let excludedIDs: [String]
+    let categories: [AdCategory]
+    let maximumAgeRating: BillboardAgeRating
+  }
+
+  var selection: Selection {
+    Selection(
+      url: adsJSONURL, excludedIDs: excludedIDs, categories: categories,
+      maximumAgeRating: maximumAgeRating)
   }
 
   func allows(_ ad: BillboardAd) -> Bool {

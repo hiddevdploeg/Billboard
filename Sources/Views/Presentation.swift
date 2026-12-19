@@ -20,7 +20,7 @@ extension View {
 
 struct PresentationRequest: Equatable {
   var requested: Bool
-  let configuration: BillboardConfiguration
+  let selection: BillboardConfiguration.Selection
 }
 
 @MainActor
@@ -39,7 +39,7 @@ struct BillboardPresentation<Paywall: View>: ViewModifier {
   }
 
   func body(content: Content) -> some View {
-    let request = PresentationRequest(requested: requested, configuration: configuration)
+    let request = PresentationRequest(requested: requested, selection: configuration.selection)
     content
       #if os(macOS)
         .sheet(item: $selected, onDismiss: { requested = false }) { ad in poster(ad: ad) }

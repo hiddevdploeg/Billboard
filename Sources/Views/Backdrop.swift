@@ -47,6 +47,10 @@
           drawFolio(in: &ctx, size: size, time: time)
         case .pop:
           drawPop(in: &ctx, size: size, time: time)
+        case .airtime:
+          drawAirtime(in: &ctx, size: size, time: time)
+        case .nocturne:
+          drawNocturne(in: &ctx, size: size, time: time)
         case .velocity:
           drawVelocity(in: &ctx, size: size, time: time)
         case .blueprint:
@@ -150,16 +154,20 @@
                 endPoint: .init(x: 0, y: y + radius * 0.22)))
           }
         }
-        if style == .folio || style == .pop || style == .velocity { return }
+        guard style == .blueprint || style == .ticket || style == .aurora || style == .automatic
+        else { return }
         if banner {
           ctx.fill(bounds, with: .color(.black.opacity(style == .blueprint ? 0.25 : 0.59)))
         } else {
-          let stop: Gradient.Stop = .init(color: .clear, location: 0.30)
+          // Keep even bright yellow ticket artwork dark enough beneath a white countdown.
+          let top = Gradient.Stop(color: .black.opacity(0.55), location: 0)
+          let toolbar = Gradient.Stop(
+            color: .black.opacity(0.55), location: style == .ticket ? 0.14 : 0)
           ctx.fill(
             bounds,
             with: .linearGradient(
               Gradient(stops: [
-                .init(color: .black.opacity(0.55), location: 0), stop,
+                top, toolbar, .init(color: .clear, location: 0.30),
                 .init(color: .black.opacity(style == .ticket ? 0.14 : 0.61), location: 0.59),
                 .init(color: .black.opacity(0.42), location: 1),
               ]), startPoint: .zero, endPoint: .init(x: 0, y: h)))

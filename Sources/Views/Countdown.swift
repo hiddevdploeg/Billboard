@@ -10,6 +10,10 @@ struct Countdown: Equatable {
     seconds = Int(ceil(self.duration))
     finished = seconds == 0
   }
+  func fraction(elapsed: TimeInterval) -> CGFloat {
+    duration > 0 ? min(1, max(0, elapsed / duration)) : 1
+  }
+
   mutating func advance(elapsed: TimeInterval) {
     guard !finished else { return }
     seconds = Int(ceil(max(0, duration - elapsed)))
@@ -31,7 +35,7 @@ struct Countdown: Equatable {
     let tint: Color
     var animate: Bool
     @State private var clock: Countdown
-    @State private var progress: CGFloat = 0
+    @State private var start = ContinuousClock.now
     @Environment(\.accessibilityReduceMotion) private var reduced
     @ScaledMetric(relativeTo: .caption) private var dimension: CGFloat = 32
 
@@ -59,23 +63,30 @@ struct Countdown: Equatable {
         #endif
       }
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel(Text("Close available in \(clock.seconds) seconds", bundle: .module))
+      .accessibilityLabel(remainingTime)
       .task(id: duration) {
         clock = Countdown(duration)
-        let start = ContinuousClock.now
-        if !reduced && animate {
-          withAnimation(.linear(duration: clock.duration)) { progress = 1 }
-        }
+        start = .now
         while !clock.finished && !Task.isCancelled {
           let next = clock.duration - Double(clock.seconds - 1)
           do {
             try await Task.sleep(until: start.advanced(by: .seconds(next)), clock: .continuous)
           } catch { return }
-          let parts = start.duration(to: .now).components
-          clock.advance(elapsed: Double(parts.seconds) + Double(parts.attoseconds) / 1e18)
+          clock.advance(elapsed: elapsed)
         }
         if !Task.isCancelled { canDismiss = true }
       }
+    }
+
+    private var remainingTime: Text {
+      clock.seconds == 1
+        ? Text("Close available in 1 second", bundle: .module)
+        : Text("Close available in \(clock.seconds) seconds", bundle: .module)
+    }
+
+    private var elapsed: TimeInterval {
+      let parts = start.duration(to: .now).components
+      return Double(parts.seconds) + Double(parts.attoseconds) / 1e18
     }
 
     private var ring: some View {
@@ -86,11 +97,17 @@ struct Countdown: Equatable {
       #endif
       return ZStack {
         Circle().stroke(tint.opacity(0.22), lineWidth: 4)
-        Circle().trim(from: 0, to: reduced || !animate ? 0 : progress)
-          .stroke(tint, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(
-            .degrees(-90))
+        if !reduced && animate {
+          // Toolbar items can suppress implicit animations. Draw the arc from the same
+          // monotonic time as the number so resuming the app cannot desynchronize them.
+          TimelineView(.animation(minimumInterval: 1.0 / 24)) { _ in
+            Circle().trim(from: 0, to: clock.fraction(elapsed: elapsed))
+              .stroke(tint, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+              .rotationEffect(.degrees(-90))
+          }.accessibilityHidden(true)
+        }
         Text(String(clock.seconds))
-          .accessibilityLabel(Text("Close available in \(clock.seconds) seconds", bundle: .module))
+          .accessibilityLabel(remainingTime)
           .font(.system(.caption, design: .rounded, weight: .heavy).monospacedDigit())
           .foregroundStyle(tint)
           .minimumScaleFactor(0.5).lineLimit(1)

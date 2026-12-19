@@ -8,15 +8,20 @@ struct BillboardSample: App {
 
 struct SampleView: View {
   @State private var showAd = false
-  @State private var helm: BillboardAd?
+  @State private var catalog: [BillboardAd] = []
+  @State private var appID = "6479357934"
   @State private var style = BillboardStyle.automatic
-  @State private var excludes: [String] = []
   @State private var loading = true
   @State private var withPaywall = true
   @State private var openedPreview = false
 
+  private var selected: BillboardAd? {
+    catalog.first { $0.id == appID }
+  }
+
   private var configuration: BillboardConfiguration {
-    BillboardConfiguration(excludedIDs: excludes, style: style)
+    // The sample keeps one app selected for comparison. Real hosts can omit excludedIDs.
+    BillboardConfiguration(excludedIDs: catalog.filter { $0.id != appID }.map(\.id), style: style)
   }
 
   var body: some View {
@@ -26,39 +31,56 @@ struct SampleView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 20) {
           Text("Billboard").font(.largeTitle.bold())
-          Text("See how the same app looks in each design.")
-          if let helm {
-            BillboardBannerView(
-              advert: helm, config: configuration, hideDismissButtonAndTimer: true)
-          } else {
+          if let selected {
+            Picker("App", selection: $appID) {
+              ForEach(catalog) { ad in
+                Text(ad.name).tag(ad.id)
+              }
+            }
+            Picker("Style", selection: $style) {
+              Text("Automatic by category").tag(BillboardStyle.automatic)
+              ForEach(BillboardStyle.allCases.filter { $0 != .automatic }, id: \.self) { item in
+                Text(item.rawValue.capitalized).tag(item)
+              }
+            }
             Text(
-              loading
-                ? "Loading Helm…"
-                : "Helm is unavailable. Check your connection and reopen the sample.")
-          }
-          Toggle("Offer Remove Ads", isOn: $withPaywall)
-          ForEach(BillboardStyle.allCases, id: \.rawValue) { item in
+              style == .automatic
+                ? "\(selected.category.title) uses \(style.resolved(for: selected.category).rawValue.capitalized)."
+                : "All categories use \(style.rawValue.capitalized)."
+            )
+            .font(.subheadline).foregroundStyle(.secondary)
+            BillboardBannerView(
+              advert: selected, config: configuration, hideDismissButtonAndTimer: true)
+            Toggle("Offer Remove Ads", isOn: $withPaywall)
             Button {
-              style = item
               showAd = true
             } label: {
-              Text(item.rawValue.capitalized).frame(maxWidth: .infinity, minHeight: 36)
-            }.buttonStyle(.bordered).disabled(helm == nil)
+              Text("Show full screen").frame(maxWidth: .infinity, minHeight: 36)
+            }.buttonStyle(.borderedProminent)
+          } else if loading {
+            ProgressView("Loading apps…")
+          } else {
+            Text("No example available. Check your connection and reopen the sample.")
           }
         }.padding(24).frame(maxWidth: 560)
       }
       .task {
-        // This demo pins one eligible example. Normal integrations can omit this block.
+        guard catalog.isEmpty else { return }
         defer { loading = false }
-        guard let catalog = try? await BillboardViewModel.fetchAllAds(), !Task.isCancelled else {
+        guard let ads = try? await BillboardViewModel.fetchAllAds(), !Task.isCancelled else {
           return
         }
-        let id = "6479357934"
-        excludes = catalog.filter { $0.id != id }.map(\.id)
-        helm = catalog.first { $0.id == id }
-        // Launch a reproducible design preview in Xcode with e.g. --style=pop.
         let arguments = ProcessInfo.processInfo.arguments
-        if !openedPreview, helm != nil,
+        // The picker only includes the sample's default 4+ audience.
+        catalog = ads.filter { $0.minimumAge <= BillboardAgeRating.fourPlus.rawValue }
+          .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        if let requestedID = arguments.first(where: { $0.hasPrefix("--app-id=") }) {
+          appID = String(requestedID.dropFirst("--app-id=".count))
+        } else if selected == nil, let first = catalog.first {
+          appID = first.id
+        }
+        // Use --style=automatic alone, or pass e.g. --style=airtime --app-id=6755610665.
+        if !openedPreview, selected != nil,
           let item = BillboardStyle.allCases.first(where: {
             arguments.contains("--style=" + $0.rawValue)
           })

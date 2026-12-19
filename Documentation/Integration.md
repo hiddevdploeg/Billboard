@@ -24,9 +24,12 @@ for immediate dismissal. The tap-to-skip shortcut is Debug-only.
 For inline placements use BillboardBanner(configuration:). If a host fetches
 its own ad, use fetchRandomAd(configuration:) and pass that same configuration
 to BillboardBannerView. On failure or no match, continue without empty space.
-Use automatic styling unless a specific design is requested. Preserve accessibility,
-the AD disclosure, reporting and native StoreKit. Never add Supabase credentials,
-tracking events or image assets to the host.
+Keep the default style (.automatic) to match each app’s category. For a fixed
+design, use the requested style in the shared configuration, for example
+BillboardConfiguration(style: .nocturne). Keep category filters independent
+from the style choice. Preserve accessibility, the AD disclosure, reporting and
+native StoreKit. Never add Supabase credentials, tracking events or image
+assets to the host.
 
 Build the affected schemes and test a free user, a subscriber, dismissal,
 upgrade, cancellation, empty catalog, combined filters and offline mode.
@@ -35,9 +38,9 @@ Report exactly what was tested and anything that needs a real device.
 
 ## Verify the integration
 
-1. Open [the sample project](../Example/BillboardSample.xcodeproj) on an iPhone simulator. Select each style or use a launch argument such as `--style=folio`. Automatic should show Helm in Blueprint.
+1. Open [the sample project](../Example/BillboardSample.xcodeproj) on an iPhone simulator. Select **Automatic by category**. Helm should use Blueprint and Tripsy should use Ticket. Select **Nocturne** and switch between those apps. Both banners and both full-screen ads should now use Nocturne. For a direct preview, pass `--style=airtime` and `--app-id=6755610665` as separate launch arguments.
 2. Turn off **Offer Remove Ads**. Present again and check that only the countdown appears in the toolbar. Turn it on and verify that the upgrade sheet hides StoreKit and returns without restarting the ad.
-3. In Debug, tap the timer. Close should become available. In Release wait out the configured interval. Check `advertDuration: 0` independently. When the host clears the binding no later network completion should present an ad.
+3. Check that the timer has a plain background and the progress ring matches the count. In Debug, tap the timer to reveal the glass Close button. In Release, tapping should have no effect until the configured interval ends. Check `advertDuration: 0` independently. When the host clears the binding no later network completion should present an ad.
 4. Set `categories: []`, exclude every test ID, and disable networking in separate runs. Each request should clear with no blocking surface. Invalid catalog entries are skipped individually. A missing icon uses the fallback palette.
 5. Test VoiceOver and keyboard focus, accessibility text sizes, Reduce Motion, Increase Contrast and a compact landscape layout. Check that **AD** opens the information sheet and that the report form preselects the correct listing. You can inspect the form without sending a report.
 6. Verify a real listing and StoreKit’s download flow on a physical device. The simulator uses a Developer Preview overlay. Check a different storefront and confirm the app rating is appropriate. Test tvOS with the remote and a phone for QR links.

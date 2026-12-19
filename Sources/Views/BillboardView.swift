@@ -109,7 +109,7 @@ public struct BillboardBanner: View {
         Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
       }
     }
-    .task(id: configuration) {
+    .task(id: configuration.selection) {
       selected = nil
       let next = try? await BillboardViewModel.fetchRandomAd(configuration: configuration)
       if !Task.isCancelled { selected = next }

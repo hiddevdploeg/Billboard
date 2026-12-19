@@ -27,7 +27,7 @@
 
     var body: some View {
       Group {
-        #if os(iOS) || os(visionOS)
+        #if os(iOS)
           NavigationStack {
             page
               .navigationBarTitleDisplayMode(.inline)
@@ -35,6 +35,7 @@
                 ToolbarItem(placement: .cancellationAction) {
                   dismissControl
                 }
+                .sharedBackgroundVisibility(ready ? .automatic : .hidden)
                 if let upgrade {
                   ToolbarItem(placement: .confirmationAction) {
                     Button(action: upgrade) {
@@ -58,13 +59,17 @@
                 .buttonBorderShape(.capsule)
               }
             }
-            .buttonStyle(.glass)
-            .environment(\.colorScheme, folio ? .light : .dark)
-            .foregroundStyle(folio ? Color.black : Color.white)
+            #if os(visionOS)
+              .buttonStyle(.bordered)
+            #else
+              .buttonStyle(.glass)
+            #endif
+            .environment(\.colorScheme, style.lightBackground ? .light : .dark)
+            .foregroundStyle(timerTint)
             .controlSize(.large)
             .padding(.horizontal, 20).padding(.top, 16)
             .background {
-              if pop || ticket {
+              if ticket {
                 LinearGradient(
                   colors: [.black.opacity(0.65), .black.opacity(0.40), .clear], startPoint: .top,
                   endPoint: .bottom
@@ -77,8 +82,8 @@
         #endif
       }
       .modifier(StorePresenter(ad: ad, presented: $presented, covered: info || upgrading))
-      .interactiveDismissDisabled(!canDismiss && duration > 0)
-      .accessibilityAction(.escape) { if canDismiss || duration == 0 { close() } }
+      .interactiveDismissDisabled(!ready)
+      .accessibilityAction(.escape) { if ready { close() } }
       #if os(iOS)
         .sensoryFeedback(.selection, trigger: canDismiss) { _, new in new && haptics }
       #endif
@@ -87,12 +92,17 @@
       #endif
     }
 
+    private var ready: Bool { canDismiss || duration == 0 }
+    private var timerTint: Color { style.lightBackground ? .black : .white }
+
     @ViewBuilder private var dismissControl: some View {
-      if canDismiss || duration == 0 {
+      if ready {
         BillboardDismissButton(action: close)
       } else {
         BillboardCountdownView(
-          duration: duration, tint: .primary, animate: allowsMotion, canDismiss: $canDismiss)
+          duration: duration, tint: timerTint, animate: allowsMotion, canDismiss: $canDismiss
+        )
+        .shadow(color: .black.opacity(style.lightBackground ? 0 : 0.42), radius: 2, y: 1)
       }
     }
 
@@ -104,6 +114,8 @@
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       #if os(iOS) || os(visionOS)
         .padding(.bottom, presented ? 122 : 0)
+      #endif
+      #if os(iOS)
         .background { backdrop }
       #endif
     }
@@ -120,22 +132,22 @@
     private var folio: Bool { style == .folio }
     private var velocity: Bool { style == .velocity }
     private var leading: Bool { blueprint || ticket || velocity || folio }
-    private var ink: Color { style.lightPaper ? palette.color(0.15, 0.68) : .white }
-    private var accent: Color { style.lightPaper ? palette.color(0.36) : palette.color(1, 0.13) }
+    private var ink: Color {
+      switch style {
+      case .airtime: Color(red: 0.13, green: 0.12, blue: 0.11)
+      case .nocturne: Color(red: 1, green: 0.97, blue: 0.91)
+      default: style.lightPaper ? palette.color(0.15, 0.68) : .white
+      }
+    }
+    private var accent: Color {
+      style == .nocturne
+        ? BillboardStyle.champagne : style.lightPaper ? palette.color(0.36) : palette.color(1, 0.13)
+    }
 
     private var content: some View {
       VStack(alignment: leading ? .leading : .center, spacing: 0) {
         masthead
-        if pop {
-          copy.padding(.horizontal, 17).padding(.bottom, 24).padding(.top, 8)
-            .background {
-              RoundedRectangle(cornerRadius: 22).fill(.black).offset(x: 5, y: 6)
-              RoundedRectangle(cornerRadius: 22).fill(.white)
-                .stroke(.black, lineWidth: 3)
-            }
-        } else {
-          copy
-        }
+        copy
         if ticket {
           Perforation().stroke(style: StrokeStyle(lineWidth: 1.5, dash: [5, 5]))
             .foregroundStyle(palette.color(0.49, 0.6)).frame(height: 1)
@@ -199,8 +211,9 @@
         if ticket {
           RoundedRectangle(cornerRadius: 32, style: .continuous)
             .fill(palette.color(1, 0.032))
-        } else if (opaque || contrast == .increased || typeSize.isAccessibilitySize) && !pop {
-          RoundedRectangle(cornerRadius: 28).fill(folio ? Color.white : palette.color(0.14))
+        } else if opaque || contrast == .increased || typeSize.isAccessibilitySize {
+          RoundedRectangle(cornerRadius: 28).fill(
+            style.lightBackground ? Color.white : palette.color(0.14))
         }
       }
       .clipShape(RoundedRectangle(cornerRadius: ticket ? 32 : 0).inset(by: ticket ? 0 : -28))
@@ -227,13 +240,28 @@
           Spacer(minLength: 0)
         }.padding(.bottom, 24)
       case .pop:
-        ZStack {
-          Burst().fill(.black).offset(x: 4, y: 6)
-          Burst().fill(Color(red: 1, green: 0.88, blue: 0.27))
-            .overlay(Burst().stroke(.black, lineWidth: 3))
-          icon(104)
-        }
-        .frame(width: 194, height: 194).padding(.bottom, 12)
+        icon(128)
+          .padding(7)
+          .background(.white, in: RoundedRectangle(cornerRadius: 36, style: .continuous))
+          .shadow(color: palette.color(0.36).opacity(0.18), radius: 12, y: 8)
+          .rotationEffect(.degrees(-7))
+          .padding(.bottom, 28)
+        metadata.padding(.bottom, 6)
+      case .airtime:
+        icon(114)
+          .background {
+            AirtimeMarks().stroke(
+              BillboardStyle.vermilion, style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
+            )
+            .frame(width: 200, height: 150).accessibilityHidden(true)
+          }
+          .padding(.bottom, 26)
+        metadata.padding(.bottom, 6)
+      case .nocturne:
+        icon(92)
+          .background { NocturneFrame().frame(width: 166, height: 186) }
+          .padding(.vertical, 50)
+        metadata.padding(.bottom, 8)
       case .folio:
         HStack(alignment: .bottom) {
           icon(84)
@@ -269,9 +297,8 @@
 
     private var copy: some View {
       VStack(alignment: leading ? .leading : .center, spacing: 0) {
-        if pop { metadata.padding(.bottom, 5) }
-        Text(ad.name)
-          .font(style.headline(size: heading))
+        style.title(ad.name, size: heading)
+          .accessibilityLabel(Text(verbatim: ad.name))
           .textCase(velocity ? .uppercase : nil)
           .tracking(style.tracking)
           .accessibilityAddTraits(.isHeader)
@@ -283,7 +310,8 @@
                 size: bodySize, weight: pop ? .medium : .regular,
                 design: folio ? .serif : pop ? .rounded : .default)
             )
-            .lineSpacing(folio ? 4 : 3)
+            .foregroundStyle(ink.opacity(style == .nocturne || style == .airtime ? 0.82 : 1))
+            .lineSpacing(folio || style == .nocturne ? 4 : 3)
             .padding(.top, folio ? 18 : 13)
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -294,8 +322,8 @@
     private var category: some View {
       Text(ad.category == .none ? "App Store" : ad.category.title)
         .font(style.caption)
-        .textCase(blueprint || velocity || folio ? .uppercase : nil)
-        .tracking(blueprint || folio ? 1.6 : velocity ? 0.9 : 0)
+        .textCase(blueprint || velocity || folio || style == .nocturne ? .uppercase : nil)
+        .tracking(style == .nocturne ? 2.7 : blueprint || folio ? 1.6 : velocity ? 0.9 : 0)
         .foregroundStyle(accent)
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
@@ -317,7 +345,8 @@
     @ScaledMetric(relativeTo: .headline) private var size: CGFloat = 17
     private var tint: Color {
       let palette = artwork?.palette ?? Palette()
-      return style == .folio || style == .pop ? palette.color(0.32) : palette.color(1, 0.14)
+      if style == .nocturne { return BillboardStyle.champagne }
+      return style.lightBackground ? palette.color(0.32) : palette.color(1, 0.14)
     }
     var body: some View {
       Group {
@@ -339,7 +368,7 @@
         }
       }
       .padding(12)
-      .foregroundStyle(style == .folio || style == .pop ? Color.black : Color.white)
+      .foregroundStyle(style.lightBackground ? Color.black : Color.white)
       .background {
         Backdrop(
           style: style, palette: artwork?.palette ?? Palette(), animated: false, banner: true)
@@ -357,7 +386,9 @@
             AppIcon(artwork: artwork, size: 60)
           #endif
           VStack(alignment: .leading, spacing: 4) {
-            Text(ad.name).font(style.headline(size: size, compact: true)).textCase(
+            style.title(ad.name, size: size, compact: true).accessibilityLabel(
+              Text(verbatim: ad.name)
+            ).textCase(
               style == .velocity ? .uppercase : nil
             )
             .fixedSize(horizontal: false, vertical: true)

@@ -2,7 +2,7 @@
 
 Show another indie developer’s app at a natural break in your SwiftUI app. Billboard picks an eligible listing on the device, uses its App Store icon for color, and draws the ad with native views. There’s no impression counter, click redirect, revenue share or account to set up.
 
-[Submit an app](https://billboard-modum.vercel.app) · [Try the sample](Example/BillboardSample.xcodeproj) · [Integration prompt](Documentation/Integration.md) · [Migrate from 1.x](#moving-from-1x)
+[Submit an app](https://billboard-modum.vercel.app) · [Preview ad styles](https://billboard-modum.vercel.app/#styles) · [Try the sample](Example/BillboardSample.xcodeproj) · [Integration prompt](Documentation/Integration.md) · [Migrate from 1.x](#moving-from-1x)
 
 ## Installation
 
@@ -12,7 +12,7 @@ Show another indie developer’s app at a natural break in your SwiftUI app. Bil
 2. For the preview, select **Branch** and enter `codex/billboard-2`. Pin the reviewed revision for reproducible builds.
 3. Add the **Billboard** product to your main app target and `import Billboard`.
 
-To try it without changing your project, open [BillboardSample.xcodeproj](Example/BillboardSample.xcodeproj). Run **BillboardSample** and select a design. The sample uses the live Helm listing, so it needs network access. You can also pass `--style=pop` as a launch argument.
+To try it without changing your project, open [BillboardSample.xcodeproj](Example/BillboardSample.xcodeproj). Run **BillboardSample**, choose a live app and try **Automatic by category** or one of the eight fixed designs. The banner updates as you choose. Tap **Show full screen** to see the same listing as an interstitial. To open a preview directly, pass `--style=airtime` and `--app-id=6755610665` as separate launch arguments. The sample needs network access.
 
 ```swift
 import Billboard
@@ -32,21 +32,42 @@ Your app decides when an ad is appropriate. Skip subscribers and sensitive flows
 
 ## Designs
 
-[Compare all six designs](Documentation/Images/designs.jpg) or open [the local gallery](Documentation/Gallery.html) after cloning.
+**Automatic by default.** Omit `style` or use `.automatic` to match each app’s primary App Store category. To keep one design, pass it in `BillboardConfiguration`. A fixed style changes the appearance of every eligible app. Your filters still decide which apps can appear. Changing the style alone keeps the current listing and its countdown.
 
-The six iPhone captures below use the same Helm listing. Apple’s simulator displays **Developer Preview** inside the native StoreKit overlay. Each example includes the optional host paywall button. The smaller images are native SwiftUI banners in persistent mode.
+```swift
+let byCategory = BillboardConfiguration()             // Default
+let fixed = BillboardConfiguration(style: .nocturne)  // Every category
 
-| Aurora | Blueprint | Ticket |
-| :---: | :---: | :---: |
-| ![Aurora with flowing light, centered rounded title and Helm icon](Documentation/Images/aurora.jpg) | ![Blueprint with fine drafting lines and monospaced category](Documentation/Images/blueprint.jpg) | ![Ticket with a perforated card and condensed type](Documentation/Images/ticket.jpg) |
-| ![Aurora banner](Documentation/Images/aurora-banner.png) | ![Blueprint banner](Documentation/Images/blueprint-banner.png) | ![Ticket banner](Documentation/Images/ticket-banner.png) |
+// Reuse the same configuration across placements.
+BillboardBanner(configuration: fixed)
+Button("Show example") { showAd = true }
+    .showBillboard(when: $showAd, configuration: fixed)
+```
 
-| Folio | Pop | Velocity |
-| :---: | :---: | :---: |
-| ![Folio with engraved lines and an italic serif title](Documentation/Images/folio.jpg) | ![Pop with a halftone burst and wide black lettering](Documentation/Images/pop.jpg) | ![Velocity with angled light trails and compressed capitals](Documentation/Images/velocity.jpg) |
-| ![Folio banner](Documentation/Images/folio-banner.png) | ![Pop banner](Documentation/Images/pop-banner.png) | ![Velocity banner](Documentation/Images/velocity-banner.png) |
+[Compare all eight designs](Documentation/Images/designs.jpg) or open [the gallery](Documentation/Gallery.html) after cloning. Each example pairs an iPhone capture with a persistent SwiftUI banner. The examples use fixed styles to show eight different apps. The simulator shows **Developer Preview** in Apple’s native StoreKit overlay.
 
-`.automatic` uses the advertised app’s primary category. For example, Music gets Aurora, Developer Tools gets Blueprint, Travel gets Ticket, Books gets Folio, Games gets Pop and Sports gets Velocity. Unknown categories use Aurora. Set `style` to override the choice for either format.
+| Airtime | Nocturne | Pop | Folio |
+| :---: | :---: | :---: | :---: |
+| ![Gigs in Airtime with a cream background, bold title and orange italic subtitle](Documentation/Images/airtime.jpg) | ![Coffee Book in Nocturne with ivory serif lettering and a fine gold frame](Documentation/Images/nocturne.jpg) | ![Pocket Rocket in Pop with pastel bubbles, a tilted icon and wide type](Documentation/Images/pop.jpg) | ![Söka in Folio with engraved curves and an italic serif title](Documentation/Images/folio.jpg) |
+| ![Gigs in an Airtime banner](Documentation/Images/airtime-banner.png) | ![Coffee Book in a Nocturne banner](Documentation/Images/nocturne-banner.png) | ![Pocket Rocket in a Pop banner](Documentation/Images/pop-banner.png) | ![Söka in a Folio banner](Documentation/Images/folio-banner.png) |
+
+| Aurora | Blueprint | Ticket | Velocity |
+| :---: | :---: | :---: | :---: |
+| ![Dark Noise in Aurora with waves of light behind the icon and a rounded title](Documentation/Images/aurora.jpg) | ![Helm in Blueprint with drafting lines and a monospaced category](Documentation/Images/blueprint.jpg) | ![Tripsy in Ticket with a perforated card and condensed type](Documentation/Images/ticket.jpg) | ![Workout Stats in Velocity with angled light trails and compressed capitals](Documentation/Images/velocity.jpg) |
+| ![Dark Noise in an Aurora banner](Documentation/Images/aurora-banner.png) | ![Helm in a Blueprint banner](Documentation/Images/blueprint-banner.png) | ![Tripsy in a Ticket banner](Documentation/Images/ticket-banner.png) | ![Workout Stats in a Velocity banner](Documentation/Images/velocity-banner.png) |
+
+### Automatic styles by category
+
+| Style | App Store categories |
+| --- | --- |
+| `.airtime` | Education, Shopping, Social Networking |
+| `.nocturne` | Lifestyle, Photo & Video |
+| `.pop` | Entertainment, Games, Stickers |
+| `.folio` | Books, Magazines & Newspapers, News |
+| `.aurora` | Music, Weather and unknown categories |
+| `.blueprint` | Business, Developer Tools, Finance, Graphics & Design, Medical, Productivity, Reference, Utilities |
+| `.ticket` | Food & Drink, Navigation, Travel |
+| `.velocity` | Health & Fitness, Sports |
 
 ## Choose eligible apps
 
@@ -77,7 +98,7 @@ Exclude numeric App Store IDs as strings. Omit `categories` to allow all categor
 
 The trailing closure owns the purchase experience. Without it the button disappears. Stop requesting ads and clear `showAd` when the user upgrades. On supported platforms the native App Store overlay gets out of the way for the paywall or the ad information sheet.
 
-**Countdown.** The default duration is 15 seconds. In Debug, tap the timer to reveal Close early. In Release, Close appears after the countdown. Set `advertDuration: 0` for immediate Close. Durations are bounded to 0–60 seconds. `allowHaptics: false` disables the iOS dismissal-ready feedback. The information and report actions are available during the countdown.
+**Countdown.** The default duration is 15 seconds. On iPhone, a plain progress ring becomes a native glass Close button when time runs out. In Debug, tap the timer to reveal Close early. In Release, Close appears after the countdown. Set `advertDuration: 0` for immediate Close. Durations are bounded to 0–60 seconds. `allowHaptics: false` disables the iOS dismissal-ready feedback. The information and report actions are available during the countdown.
 
 Review [App Review Guideline 2.5.18](https://developer.apple.com/app-store/review/guidelines/#software-requirements) for each placement. Apple requires accessible, visible dismissal controls for interrupting ads. A delayed Close can create review risk. Use immediate Close for placements that need it.
 
