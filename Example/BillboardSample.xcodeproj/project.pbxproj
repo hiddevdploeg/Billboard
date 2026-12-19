@@ -1,0 +1,28 @@
+// !$*UTF8*$!
+{
+archiveVersion = 1;
+classes = {};
+objectVersion = 60;
+objects = {
+111111111111111111111111 = {isa = PBXProject; attributes = {LastUpgradeCheck = 2600;}; buildConfigurationList = 222222222222222222222222; compatibilityVersion = "Xcode 15.0"; developmentRegion = en; knownRegions = (en, Base,); mainGroup = 333333333333333333333333; packageReferences = (444444444444444444444444,); productRefGroup = 555555555555555555555555; projectDirPath = ""; projectRoot = ""; targets = (666666666666666666666666,); };
+222222222222222222222222 = {isa = XCConfigurationList; buildConfigurations = (777777777777777777777777,888888888888888888888888,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+333333333333333333333333 = {isa = PBXGroup; children = (999999999999999999999999,F55555555555555555555555,555555555555555555555555,);sourceTree = "<group>";};
+444444444444444444444444 = {isa = XCLocalSwiftPackageReference;relativePath = ..;};
+555555555555555555555555 = {isa = PBXGroup; children = (AAAAAAAAAAAAAAAAAAAAAAAA,); name = Products; sourceTree = "<group>";};
+666666666666666666666666 = {isa = PBXNativeTarget;buildConfigurationList = BBBBBBBBBBBBBBBBBBBBBBBB; buildPhases = (CCCCCCCCCCCCCCCCCCCCCCCC,DDDDDDDDDDDDDDDDDDDDDDDD,); buildRules = ();dependencies = ();name = BillboardSample; packageProductDependencies = (EEEEEEEEEEEEEEEEEEEEEEEE,);productName = BillboardSample;productReference = AAAAAAAAAAAAAAAAAAAAAAAA;productType = "com.apple.product-type.application";};
+777777777777777777777777 = {isa = XCBuildConfiguration;buildSettings = {SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)"; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; ONLY_ACTIVE_ARCH = YES;};name = Debug;};
+888888888888888888888888 = {isa = XCBuildConfiguration;buildSettings = {SWIFT_COMPILATION_MODE = wholemodule;};name = Release;};
+999999999999999999999999 = {isa = PBXFileReference;lastKnownFileType = sourcecode.swift;path = BillboardSample.swift;sourceTree = "<group>";};
+AAAAAAAAAAAAAAAAAAAAAAAA = {isa = PBXFileReference;explicitFileType = wrapper.application;includeInIndex = 0;path = BillboardSample.app;sourceTree = BUILT_PRODUCTS_DIR;};
+BBBBBBBBBBBBBBBBBBBBBBBB = {isa = XCConfigurationList;buildConfigurations = (F11111111111111111111111,F22222222222222222222222,);defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+CCCCCCCCCCCCCCCCCCCCCCCC = {isa = PBXSourcesBuildPhase;buildActionMask = 2147483647;files = (F33333333333333333333333,);runOnlyForDeploymentPostprocessing = 0;};
+DDDDDDDDDDDDDDDDDDDDDDDD = {isa = PBXFrameworksBuildPhase;buildActionMask = 2147483647;files = (F44444444444444444444444,);runOnlyForDeploymentPostprocessing = 0;};
+EEEEEEEEEEEEEEEEEEEEEEEE = {isa = XCSwiftPackageProductDependency;package = 444444444444444444444444;productName = Billboard;};
+F11111111111111111111111 = {isa = XCBuildConfiguration; baseConfigurationReference = F55555555555555555555555;buildSettings = {};name = Debug;};
+F22222222222222222222222 = {isa = XCBuildConfiguration; baseConfigurationReference = F55555555555555555555555;buildSettings = {};name = Release;};
+F33333333333333333333333 = {isa = PBXBuildFile;fileRef = 999999999999999999999999;};
+F44444444444444444444444 = {isa = PBXBuildFile;productRef = EEEEEEEEEEEEEEEEEEEEEEEE;};
+F55555555555555555555555 = {isa = PBXFileReference;lastKnownFileType = text.xcconfig;path = Sample.xcconfig;sourceTree = SOURCE_ROOT;};
+};
+rootObject = 111111111111111111111111;
+}

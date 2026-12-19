@@ -1,27 +1,16 @@
-// swift-tools-version: 6.0
-// The swift-tools-version declares the minimum version of Swift required to build this package.
-
+// swift-tools-version: 6.2
 import PackageDescription
 
 let package = Package(
-    name: "Billboard",
-    platforms: [
-        .iOS(.v17),
-        .visionOS(.v1),
-        .tvOS(.v17)
-    ],
-    products: [
-        // Products define the executables and libraries a package produces, making them visible to other packages.
-        .library(name: "Billboard", targets: ["Billboard"]),
-    ],
-    targets: [
-        // Targets are the basic building blocks of a package, defining a module or a test suite.
-        // Targets can depend on other targets in this package and products from dependencies.
-        .target(
-            name: "Billboard"),
-        .testTarget(
-            name: "BillboardTests",
-            dependencies: ["Billboard"]),
-    ],
-    swiftLanguageModes: [.v5]
+  name: "Billboard",
+  defaultLocalization: "en",
+  platforms: [
+    .iOS(.v26), .macOS(.v26), .macCatalyst(.v26),
+    .tvOS(.v26), .visionOS(.v26), .watchOS(.v26),
+  ],
+  products: [.library(name: "Billboard", targets: ["Billboard"])],
+  targets: [
+    .target(name: "Billboard", path: "Sources", resources: [.process("Resources")]),
+    .testTarget(name: "BillboardTests", dependencies: ["Billboard"]),
+  ]
 )

@@ -1,218 +1,118 @@
-//
-//  BillboardView.swift
-//
-//  Created by Hidde van der Ploeg on 27/06/2022.
-//
-
 import SwiftUI
-import StoreKit
 
-public struct BillboardView<Content:View>: View {
-    let advert : BillboardAd
-    let config : BillboardConfiguration
-    
-    @ViewBuilder var paywall: () -> Content
-    
-    @State private var showPaywall : Bool = false
-    @State private var canDismiss = false
-    
-    public init(advert: BillboardAd, config: BillboardConfiguration = BillboardConfiguration(), paywall: @escaping () -> Content) {
-        self.advert = advert
-        self.config = config
-        self.paywall = paywall
-    }
-    
-    public var body: some View {
-#if os(visionOS)
-        NavigationStack {
-            ZStack(alignment: .top) {
-                advert.background.ignoresSafeArea()
-                
-                if advert.fullscreen {
-                    FullScreenAdView(advert: advert)
-                } else {
-                    DefaultAdView(advert: advert)
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    // TimerView
-                    if canDismiss {
-                        BillboardDismissButton()
-                            .onAppear {
-#if os(iOS)
-                                if config.allowHaptics {
-                                    haptics(.light)
-                                }
-#endif
-                            }
-                    } else {
-                        BillboardCountdownView(advert:advert,
-                                               totalDuration: config.duration,
-                                               canDismiss: $canDismiss)
-                    }
-                }
-                
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showPaywall.toggle()
-                    } label: {
-                        Text("Remove Ads")
-                            .font(.system(.footnote, design: .rounded))
-                            .bold()
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                }
-            }
+/// Use in a sheet or full screen cover if your host already owns the selected ad.
+public struct BillboardView<Content: View>: View {
+  let advert: BillboardAd
+  let config: BillboardConfiguration
+  let paywall: (() -> Content)?
+  @Environment(\.dismiss) private var dismiss
+  @State private var upgrading = false
+  #if !os(watchOS)
+    @State private var art: Artwork?
+  #endif
+
+  public init(
+    advert: BillboardAd, config: BillboardConfiguration = .init(),
+    @ViewBuilder paywall: @escaping () -> Content
+  ) {
+    self.advert = advert
+    self.config = config
+    self.paywall = paywall
+  }
+  public init(advert: BillboardAd, config: BillboardConfiguration = .init())
+  where Content == EmptyView {
+    self.advert = advert
+    self.config = config
+    self.paywall = nil
+  }
+
+  public var body: some View {
+    #if os(watchOS)
+      EmptyView()
+    #else
+      if BillboardConfiguration.canPresent && config.allows(advert) {
+        Poster(
+          ad: advert, artwork: art, style: config.style.resolved(for: advert.category),
+          allowsMotion: config.allowsMotion, duration: config.duration,
+          haptics: config.allowHaptics, upgrading: upgrading, close: { dismiss() },
+          upgrade: paywall == nil ? nil : { upgrading = true }
+        )
+        .id(advert.id)
+        .sheet(isPresented: $upgrading) { paywall?() }
+        .task(id: advert.icon) {
+          art = nil
+          let value = await ArtStore.shared.fetch(advert.icon)
+          if !Task.isCancelled { art = value }
         }
-        .sheet(isPresented: $showPaywall) { paywall() }
-        .onAppear(perform: displayOverlay)
-        .onDisappear(perform: dismissOverlay)
-        .onChange(of: showPaywall, {
-            if showPaywall {
-                dismissOverlay()
-            } else {
-                displayOverlay()
-            }
-        })
-#elseif os(tvOS)
-        ZStack(alignment: .top) {
-            advert.background.ignoresSafeArea()
-            if advert.fullscreen {
-                FullScreenAdView(advert: advert)
-            } else {
-                DefaultAdView(advert: advert)
-            }
-            HStack {
-                // TimerView
-                if canDismiss {
-                    BillboardDismissButton()
-                } else {
-                    BillboardCountdownView(advert:advert,
-                                           totalDuration: config.duration,
-                                           canDismiss: $canDismiss)
-                }
-                
-                Spacer()
-                
-                if #available(tvOS 26.0, *) {
-                    Button("Remove Ads") {
-                        showPaywall.toggle()
-                    }
-                    .fontWeight(.bold)
-                    .buttonStyle(.glass)
-                } else {
-                    Button("Remove Ads") {
-                        showPaywall.toggle()
-                    }
-                    .fontWeight(.bold)
-                    .buttonStyle(.bordered)
-                }
-                
-            }
-            .frame(height: 40)
-            .tint(advert.tint)
-            .padding()
-        }
-        .background(advert.background.ignoresSafeArea())
-        .sheet(isPresented: $showPaywall) { paywall() }
-#else
-        NavigationStack {
-            ZStack(alignment: .top) {
-                advert.background.ignoresSafeArea()
-                
-                if advert.fullscreen {
-                    FullScreenAdView(advert: advert)
-                } else {
-                    DefaultAdView(advert: advert)
-                }
-            }
-            .background(advert.background.ignoresSafeArea())
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                #if !os(tvOS)
-                if canDismiss {
-                    ToolbarItem(placement: .cancellationAction) {
-                        BillboardDismissButton()
-                            .labelStyle(.iconOnly)
-                    }
-                    
-                } else {
-                    ToolbarItem(placement: .cancellationAction) {
-                        BillboardCountdownView(advert:advert,
-                                               totalDuration: config.duration,
-                                               canDismiss: $canDismiss)
-                        .padding(2)
-                    }
-                }
-                
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Remove Ads") {
-                        showPaywall.toggle()
-                    }
-                    .fontWeight(.bold)
-                    .controlSize(.small)
-                }
-                #endif
-            }
-        }
-        .sheet(isPresented: $showPaywall) { paywall() }
-        .onAppear(perform: displayOverlay)
-        .onDisappear(perform: dismissOverlay)
-        .onChange(of: showPaywall, {
-            if showPaywall {
-                dismissOverlay()
-            } else {
-                displayOverlay()
-            }
-        })
-        .statusBarHidden(true)
-#endif
-        
-    }
-    
-    //MARK: - App Store Overlay
-#if !os(tvOS)
-    private var storeOverlay : SKOverlay {
-        let config = SKOverlay.AppConfiguration(appIdentifier: advert.appStoreID, position: .bottom)
-        let overlay = SKOverlay(configuration: config)
-        return overlay
-    }
-    
-    
-    private let scene = UIApplication.shared.connectedScenes
-        .compactMap({ scene -> UIWindow? in
-            (scene as? UIWindowScene)?.keyWindow
-        })
-        .first?
-        .windowScene
-    
-    private func dismissOverlay() {
-        guard let scene else { return }
-        SKOverlay.dismiss(in: scene)
-    }
-    
-    private func displayOverlay() {
-        guard let scene else { return }
-        storeOverlay.present(in: scene)
-        
-#if os(iOS)
-        if config.allowHaptics {
-            haptics(.heavy)
-        }
-#endif
-    }
-#endif
+      } else {
+        Color.clear.onAppear { dismiss() }
+      }
+    #endif
+  }
 }
 
+/// For hosts which fetch the ad themselves. Set hideDismissButtonAndTimer for a persistent placement.
+public struct BillboardBannerView: View {
+  let advert: BillboardAd
+  let config: BillboardConfiguration
+  let includeShadow: Bool
+  let persistent: Bool
+  @State private var dismissed: String?
+  #if !os(watchOS)
+    @State private var art: Artwork?
+  #endif
 
-#Preview {
-    BillboardView(advert: BillboardSamples.sampleDefaultAd) {
-        VStack {
-            Spacer()
-            BillboardBannerView(advert: BillboardSamples.sampleDefaultAd)
-            Spacer()
+  public init(
+    advert: BillboardAd, config: BillboardConfiguration = .init(), includeShadow: Bool = true,
+    hideDismissButtonAndTimer: Bool = false
+  ) {
+    self.advert = advert
+    self.config = config
+    self.includeShadow = includeShadow
+    persistent = hideDismissButtonAndTimer
+  }
+  public var body: some View {
+    #if os(watchOS)
+      EmptyView()
+    #else
+      if BillboardConfiguration.canPresent && config.allows(advert) && dismissed != advert.id {
+        Banner(
+          ad: advert, artwork: art, style: config.style.resolved(for: advert.category),
+          duration: config.duration, allowsMotion: config.allowsMotion,
+          close: persistent ? nil : { dismissed = advert.id }
+        )
+        .id(advert.id)
+        .shadow(color: .black.opacity(includeShadow ? 0.12 : 0), radius: 8, y: 4)
+        .task(id: advert.icon) {
+          art = nil
+          let value = await ArtStore.shared.fetch(advert.icon)
+          if !Task.isCancelled { art = value }
         }
+      }
+    #endif
+  }
+}
+
+/// Self-loading inline ad. An empty or failed request reserves no layout space.
+public struct BillboardBanner: View {
+  let configuration: BillboardConfiguration
+  @State private var selected: BillboardAd?
+  public init(configuration: BillboardConfiguration = .init()) {
+    self.configuration = configuration
+  }
+
+  public var body: some View {
+    Group {
+      if let selected {
+        BillboardBannerView(advert: selected, config: configuration)
+      } else {
+        Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
+      }
     }
+    .task(id: configuration.selection) {
+      selected = nil
+      let next = try? await BillboardViewModel.fetchRandomAd(configuration: configuration)
+      if !Task.isCancelled { selected = next }
+    }
+  }
 }
