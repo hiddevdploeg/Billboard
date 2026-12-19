@@ -67,7 +67,7 @@
               .buttonStyle(.glass)
             #endif
             .environment(\.colorScheme, style.lightBackground ? .light : .dark)
-            .foregroundStyle(timerTint)
+            .foregroundStyle(backdropTint)
             .controlSize(.large)
             .padding(.horizontal, 20).padding(.top, 16)
             .background {
@@ -95,14 +95,14 @@
     }
 
     private var ready: Bool { canDismiss || duration == 0 }
-    private var timerTint: Color { style.lightBackground ? .black : .white }
+    private var backdropTint: Color { style.lightBackground ? .black : .white }
 
     @ViewBuilder private var dismissControl: some View {
       if ready {
         BillboardDismissButton(action: close)
       } else {
         BillboardCountdownView(
-          duration: duration, tint: timerTint, animate: allowsMotion, canDismiss: $canDismiss
+          duration: duration, tint: backdropTint, animate: allowsMotion, canDismiss: $canDismiss
         )
         .shadow(color: .black.opacity(style.lightBackground ? 0 : 0.42), radius: 2, y: 1)
       }
@@ -111,9 +111,16 @@
     private var page: some View {
       GeometryReader { bounds in
         let wide = bounds.size.width >= 680 && !typeSize.isAccessibilitySize
+        // Keep the disclosure above StoreKit. When space is tight it scrolls with the ad.
+        let layout = VStack(spacing: 0) {
+          content(wide: wide)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxHeight: .infinity)
+          privacyNotice
+        }
         ViewThatFits(in: .vertical) {
-          content(wide: wide).fixedSize(horizontal: false, vertical: true)
-          ScrollView { content(wide: wide) }
+          layout
+          ScrollView { layout }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
@@ -126,11 +133,32 @@
       #endif
     }
 
+    private var privacyNotice: some View {
+      HStack(spacing: 5) {
+        Image(systemName: "hand.raised.fill").accessibilityHidden(true)
+        Text("This ad respects your privacy.", bundle: .module)
+          .multilineTextAlignment(.center)
+      }
+      .font(.system(.caption, design: .rounded, weight: .medium))
+      .foregroundStyle(backdropTint.opacity(contrast == .increased || opaque ? 1 : 0.68))
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(.horizontal, 20)
+      .padding(.bottom, 12)
+    }
+
     private var backdrop: some View {
       Backdrop(
         style: style, palette: palette,
         animated: allowsMotion && !reduced && !upgrading && !info
       )
+      .overlay {
+        // The ribbons and speed lines can cross the caption in bright icon colors.
+        if ticket || style == .velocity {
+          LinearGradient(
+            colors: [.clear, .black.opacity(ticket ? 0.55 : 0.34)],
+            startPoint: UnitPoint(x: 0.5, y: 0.5), endPoint: UnitPoint(x: 0.5, y: 0.74))
+        }
+      }
       .ignoresSafeArea()
     }
 

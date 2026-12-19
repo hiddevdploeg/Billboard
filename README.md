@@ -157,7 +157,9 @@ For a persistent, nonblocking inline placement, pass `hideDismissButtonAndTimer:
 
 Keep advertising out of widgets, extensions, App Clips, notifications and watch apps. The package checks the main bundle and fails closed in detected extensions and App Clips. Only link it to eligible targets.
 
-The small **AD** capsule opens an explanation and **Report this ad**. Text scales with Dynamic Type and scrolls when needed. VoiceOver labels identify the countdown, close action, advertised app and disclosure. Decorative motion settles within 4.5 seconds. Reduce Motion or `allowsMotion: false` shows a still background and a numeric countdown. Inline backgrounds stay still.
+A raised hand marks the privacy note at the bottom of full-screen ads. Tap the **AD** badge to see how Billboard picked the app or to report it.
+
+Text scales with Dynamic Type and scrolls when needed. VoiceOver labels identify the countdown, close action, advertised app and disclosure. Decorative motion settles within 4.5 seconds. Reduce Motion or `allowsMotion: false` shows a still background and a numeric countdown. Inline backgrounds stay still.
 
 ## Privacy and submission
 
