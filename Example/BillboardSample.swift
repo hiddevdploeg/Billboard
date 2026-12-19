@@ -73,8 +73,8 @@ struct SampleView: View {
           return
         }
         let arguments = ProcessInfo.processInfo.arguments
-        // The picker only includes the sample's default 4+ audience.
-        catalog = ads.filter { $0.minimumAge <= BillboardAgeRating.fourPlus.rawValue }
+        // Match the default platform and age filters before the user selects an app.
+        catalog = ads.filter(BillboardConfiguration().allows)
           .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         if let requestedID = arguments.first(where: { $0.hasPrefix("--app-id=") }) {
           appID = String(requestedID.dropFirst("--app-id=".count))

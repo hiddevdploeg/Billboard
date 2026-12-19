@@ -144,7 +144,7 @@ if let bannerAd {
 }
 ```
 
-For a persistent, nonblocking inline placement, pass `hideDismissButtonAndTimer: true` to `BillboardBannerView`. This hides both the timer and the close button. `BillboardView(advert:config:)` is available when your host already presents its own sheet. `fetchAllAds()` returns the validated catalog for inspection. Use `fetchRandomAd` for filtered placements.
+For a persistent, nonblocking inline placement, pass `hideDismissButtonAndTimer: true` to `BillboardBannerView`. This hides both the timer and the close button. `BillboardView(advert:config:)` is available when your host already presents its own sheet. `fetchAllAds()` returns the validated catalog for inspection. Use `config.allows(ad)` for local platform, age, category and ID checks, or `fetchRandomAd` to include storefront verification.
 
 ## Platform and accessibility behavior
 
@@ -154,6 +154,8 @@ For a persistent, nonblocking inline placement, pass `hideDismissButtonAndTimer:
 | macOS | Resizable sheet and direct App Store link. Enable outgoing network connections in a sandboxed host. |
 | tvOS | Full-screen presentation with a QR action for the store or report form. `url.qrCodeView` remains available. |
 | watchOS | Compiles with the shared package. Ad requests return empty without making network requests. |
+
+Mac-only listings are eligible on macOS and Mac Catalyst. Both formats use a direct Mac App Store link for these apps. Other platforms skip them before random selection.
 
 Keep advertising out of widgets, extensions, App Clips, notifications and watch apps. The package checks the main bundle and fails closed in detected extensions and App Clips. Only link it to eligible targets.
 

@@ -145,8 +145,7 @@
               bundle: .module)
             Text("App Store rating \(ad.minimumAge)+", bundle: .module)
             Destination(url: ad.appStoreLink) {
-              Text("View on App Store", bundle: .module).foregroundStyle(Color.accentColor).frame(
-                minHeight: 44)
+              ad.storeLinkLabel.foregroundStyle(Color.accentColor).frame(minHeight: 44)
             }
             Destination(url: ad.reportURL) {
               Label {

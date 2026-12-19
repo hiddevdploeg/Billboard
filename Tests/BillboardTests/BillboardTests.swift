@@ -80,6 +80,49 @@ private func feed(_ content: String) -> Data {
   #expect(invalid.appStoreLink.query == nil)
 }
 
+@Test func macOnlySelectionAndLinks() async throws {
+  let mac = #"""
+    {"appStoreID":"1504940162","name":"RocketSim for Xcode Simulator","description":"","genreID":6026,"minimumAge":4,"icon":"https://is1-ssl.mzstatic.com/image/thumb/512x512bb.png","storefront":"us","macOnly":true}
+    """#
+  let ad = try parse(mac)
+  let config = BillboardConfiguration()
+  #expect(ad.isMacOnly)
+  #expect(ad.appStoreLink.absoluteString == "https://apps.apple.com/app/id1504940162?mt=12")
+  let regular = try parse()
+  #expect(!regular.isMacOnly && config.allows(regular))
+  #expect(regular.appStoreLink.query?.hasSuffix("mt=8") == true)
+  let withCampaign = try parse(
+    fixture.replacingOccurrences(of: #""campaign":"#, with: #""macOnly":true,"campaign":"#))
+  #expect(withCampaign.appStoreLink.query?.hasSuffix("mt=12") == true)
+  #expect(withCampaign.appStoreLink.absoluteString.contains("%2B"))
+  for malformed in ["null", "1", #""true""#] {
+    let invalid = mac.replacingOccurrences(of: "true", with: malformed)
+    #expect(try Catalog.parse(feed("\(invalid),\(fixture)")) == [regular])
+  }
+  #if !os(watchOS)
+    #expect(!ad.usesStoreOverlay)
+  #endif
+  #if os(iOS) || os(visionOS)
+    #expect(regular.usesStoreOverlay)
+  #endif
+  let loader = CatalogLoader { _ in feed(mac) }
+  let selected = try await BillboardViewModel.select(config, loader: loader) { _, _ in true }
+  #if os(macOS) || targetEnvironment(macCatalyst)
+    #expect(config.allows(ad))
+    #expect(selected == ad)
+    #expect(!BillboardConfiguration(excludedIDs: [ad.id]).allows(ad))
+    #expect(!BillboardConfiguration(categories: [.music]).allows(ad))
+  #else
+    #expect(!config.allows(ad))
+    #expect(selected == nil)
+    if BillboardConfiguration.canPresent {
+      let mixed = CatalogLoader { _ in feed("\(mac),\(fixture)") }
+      let pick = try await BillboardViewModel.select(config, loader: mixed) { _, _ in true }
+      #expect(pick == regular)
+    }
+  #endif
+}
+
 @Test func combinedFiltersAndRatings() throws {
   let ad = try parse()
   #expect(!BillboardConfiguration(excludedIDs: [ad.id], categories: [.developerTools]).allows(ad))
@@ -255,6 +298,7 @@ private actor Counter {
       _ = NSApplication.shared
       let host = NSHostingView(
         rootView: view.environment(\.locale, Locale(identifier: "en_US"))
+          .environment(\.appearsActive, true)
           .environment(\.colorScheme, .light).environment(\.dynamicTypeSize, .large))
       let window = NSWindow(
         contentRect: CGRect(origin: .zero, size: host.fittingSize), styleMask: [.borderless],
@@ -275,9 +319,15 @@ private actor Counter {
     }
     for style in BillboardStyle.allCases where style != .automatic {
       if let choice = env["BILLBOARD_RENDER_STYLE"], choice != style.rawValue { continue }
+      let poster = Poster(
+        ad: ad, artwork: artwork, style: style, allowsMotion: true, duration: 15,
+        close: {}, upgrade: {})
       try await save(
-        Poster(ad: ad, artwork: artwork, style: style, allowsMotion: true, close: {}, upgrade: {})
-          .frame(width: 390, height: 710), as: style.rawValue + "-mac")
+        poster.frame(width: 470, height: 690), as: style.rawValue + "-mac", after: .seconds(1))
+      if ad.isMacOnly {
+        try await save(
+          poster.frame(width: 820, height: 540), as: style.rawValue + "-wide", after: .seconds(1))
+      }
       try await save(
         Banner(ad: ad, artwork: artwork, style: style, duration: 15, close: {})
           .frame(width: 390).padding(8), as: style.rawValue + "-banner", after: .seconds(4.5))

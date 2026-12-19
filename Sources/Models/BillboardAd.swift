@@ -11,6 +11,8 @@ public struct BillboardAd: Identifiable, Hashable, Sendable, Decodable {
   public let icon: URL
   public let minimumAge: Int
   public let storefront: String
+  /// Apple lists this as a Mac-only app, separate from universal purchases.
+  public let isMacOnly: Bool
   public var category: AdCategory { AdCategory(genreID: genreID) }
 
   private struct Campaign: Decodable, Hashable, Sendable {
@@ -29,7 +31,8 @@ public struct BillboardAd: Identifiable, Hashable, Sendable, Decodable {
   var campaignToken: String? { campaign?.ct }
 
   enum CodingKeys: String, CodingKey {
-    case appStoreID, name, title, description, genreID, icon, minimumAge, storefront, campaign
+    case appStoreID, name, title, description, genreID, icon, minimumAge, storefront, macOnly,
+      campaign
   }
 
   public init(from decoder: Decoder) throws {
@@ -53,6 +56,7 @@ public struct BillboardAd: Identifiable, Hashable, Sendable, Decodable {
     icon = try c.decode(URL.self, forKey: .icon)
     minimumAge = try c.decode(Int.self, forKey: .minimumAge)
     storefront = try c.decode(String.self, forKey: .storefront)
+    isMacOnly = c.contains(.macOnly) ? try c.decode(Bool.self, forKey: .macOnly) : false
     let candidate = try? c.decode(Campaign.self, forKey: .campaign)
     campaign = candidate?.valid == true ? candidate : nil
     guard appStoreID.isDigits(length: 1...15), !appStoreID.hasPrefix("0"),
@@ -93,11 +97,15 @@ public struct BillboardAd: Identifiable, Hashable, Sendable, Decodable {
     c.scheme = "https"
     c.host = "apps.apple.com"
     c.path = "/app/id" + appStoreID
+    var items: [URLQueryItem] = []
     if let campaign {
-      c.queryItems = [
+      items = [
         URLQueryItem(name: "pt", value: campaign.pt), URLQueryItem(name: "ct", value: campaign.ct),
-        URLQueryItem(name: "mt", value: "8"),
       ]
+    }
+    if isMacOnly || campaign != nil {
+      items.append(URLQueryItem(name: "mt", value: isMacOnly ? "12" : "8"))
+      c.queryItems = items
       c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
     }
     return c.url!  // Fixed origin, numeric ID and URLComponents-encoded values.

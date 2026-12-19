@@ -83,6 +83,7 @@ Use the hosted feed unless your app already operates a trusted catalog. Never ac
 | `minimumAge` | Numeric age from Apple’s rating, including legacy 12+ and 17+ |
 | `icon` | HTTPS Apple artwork URL on a `.mzstatic.com` subdomain under `/image/` |
 | `storefront` | Two lowercase country letters |
+| `macOnly` | Boolean. Set to `true` for Apple’s `mac-software` listings. Only macOS and Mac Catalyst will present them, using a direct Mac App Store link. Omit or use `false` for regular listings, including universal purchases. |
 | `campaign` | Omit, use `null`, or include validated Apple `pt` and `ct` strings |
 
 See a [live example](https://billboard-modum.vercel.app/api/v2/ads.json). Custom catalog operators are responsible for their listing permissions, review and takedowns. Billboard’s built-in report form only recognizes its own approved listings. For a separate catalog, provide a working report path for those listings before shipping.

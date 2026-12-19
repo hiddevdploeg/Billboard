@@ -125,9 +125,7 @@
         .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
       .clipped()
-      #if os(iOS) || os(visionOS)
-        .padding(.bottom, presented ? 122 : 0)
-      #endif
+      .padding(.bottom, ad.usesStoreOverlay && presented ? 122 : 0)
       #if os(iOS)
         .background { backdrop }
       #endif
@@ -183,11 +181,16 @@
         : AnyLayout(VStackLayout(spacing: 18))
       return layout {
         #if os(tvOS)
-          copy
+          copy(alignment: .leading)
           illustration
+        #elseif os(macOS) || targetEnvironment(macCatalyst)
+          illustration
+          // Keep the text and icon together as the Mac window expands.
+          copy(alignment: wide ? .leading : .center)
+            .frame(maxWidth: wide ? 460 : nil)
         #else
           illustration
-          copy
+          copy(alignment: .center)
         #endif
       }
       .padding(.horizontal, 24)
@@ -249,13 +252,8 @@
         .accessibilityHidden(true)
     }
 
-    private var copy: some View {
-      #if os(tvOS)
-        let alignment = HorizontalAlignment.leading
-      #else
-        let alignment = HorizontalAlignment.center
-      #endif
-      return VStack(alignment: alignment, spacing: 0) {
+    private func copy(alignment: HorizontalAlignment) -> some View {
+      VStack(alignment: alignment, spacing: 0) {
         HStack(spacing: 6) {
           if ticket && alignment == .center { perforation }
           InfoButton(ad: ad, tint: accent, open: $info)
@@ -283,14 +281,14 @@
     }
 
     @ViewBuilder private var storeAction: some View {
-      #if os(macOS) || os(tvOS)
+      if !ad.usesStoreOverlay {
         StoreAction(ad: ad, presented: $presented) {
           HStack(spacing: 8) {
             #if os(tvOS)
               Image(systemName: "qrcode")
             #endif
-            Text("View on App Store", bundle: .module)
-            #if os(macOS)
+            ad.storeLinkLabel
+            #if os(macOS) || targetEnvironment(macCatalyst)
               Image(systemName: "arrow.up.right")
             #endif
           }
@@ -303,20 +301,18 @@
         .padding(.horizontal, 7)
         .background(style == .pop ? .white : ink.opacity(0.12), in: Capsule())
         .padding(.top, 24)
-      #else
-        if !presented {
-          StoreAction(ad: ad, presented: $presented) {
-            Text("View on App Store", bundle: .module).font(.headline)
-              .frame(minHeight: 44)
-          }
-          #if os(visionOS)
-            .buttonStyle(.bordered)
-          #else
-            .buttonStyle(.glass)
-          #endif
-          .padding(.top, 20)
+      } else if !presented {
+        StoreAction(ad: ad, presented: $presented) {
+          ad.storeLinkLabel.font(.headline)
+            .frame(minHeight: 44)
         }
-      #endif
+        #if os(visionOS)
+          .buttonStyle(.bordered)
+        #else
+          .buttonStyle(.glass)
+        #endif
+        .padding(.top, 20)
+      }
     }
   }
 #endif

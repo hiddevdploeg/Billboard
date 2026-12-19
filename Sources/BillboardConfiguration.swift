@@ -76,8 +76,13 @@ public struct BillboardConfiguration: Sendable, Equatable {
       maximumAgeRating: maximumAgeRating)
   }
 
-  func allows(_ ad: BillboardAd) -> Bool {
-    ad.minimumAge <= maximumAgeRating.rawValue && categories.contains(ad.category)
+  /// Checks local platform, age, category and ID filters. For storefront availability,
+  /// use BillboardViewModel.fetchRandomAd(configuration:).
+  public func allows(_ ad: BillboardAd) -> Bool {
+    #if !os(macOS) && !targetEnvironment(macCatalyst)
+      if ad.isMacOnly { return false }
+    #endif
+    return ad.minimumAge <= maximumAgeRating.rawValue && categories.contains(ad.category)
       && !excludedIDs.contains(ad.appStoreID)
   }
 
