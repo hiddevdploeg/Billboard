@@ -163,14 +163,14 @@ Text scales with Dynamic Type and scrolls when needed. VoiceOver labels identify
 
 ## Privacy and submission
 
-[Search for your app or paste its App Store link](https://billboard-modum.vercel.app). Confirm you have permission to promote it. The site suggests the first complete sentence of the listing. You can edit or clear it. No account, custom artwork or reciprocal advertising is required. The optional email is for manual review and is deleted when a decision is made.
+[Search for your app or paste its App Store link](https://billboard.modumhq.com/#feature). Confirm you have permission to promote it. The site suggests the first complete sentence of the listing. You can edit or clear it. No account, custom artwork or reciprocal advertising is required. The optional email is for manual review and is deleted when a decision is made.
 
 An optional [App Store Connect campaign link](https://developer.apple.com/help/app-store-connect-analytics/acquisition/campaign-links/) must match the selected app. Only Apple’s `pt` and `ct` values travel with the listing. These tokens are public, so keep personal data out of them. Apple handles attribution and reporting thresholds.
 
 - Every host requests the same [versioned catalog](https://billboard-modum.vercel.app/api/v2/ads.json). Selection and filters stay on the device. Changes normally reach fresh requests within a minute.
 - Apple serves icons and StoreKit content. If the listing was verified in a different storefront, the package checks availability and the local rating with Apple. A failed check skips that placement.
 - Billboard’s HTTP client uses ephemeral sessions, no cookie or credential storage, no redirects and bounded responses. The package shares concurrent catalog requests and retains a small, in-memory icon cache. No advertising identifier, analytics SDK, persistent user profile or click proxy is involved.
-- Network providers still process ordinary requests, including IP addresses. Review the [privacy notice](https://billboard-modum.vercel.app/privacy) and your own app’s disclosures before shipping.
+- Network providers still process ordinary requests, including IP addresses. Review the [privacy notice](https://billboard.modumhq.com/privacy) and your own app’s disclosures before shipping.
 
 ## Moving from 1.x
 
