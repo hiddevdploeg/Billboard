@@ -33,13 +33,18 @@ struct Countdown: Equatable {
     @Binding var canDismiss: Bool
     let duration: TimeInterval
     let tint: Color
-    var animate: Bool
+    let animate: Bool
+    let inline: Bool
     @State private var clock: Countdown
     @State private var start = ContinuousClock.now
     @Environment(\.accessibilityReduceMotion) private var reduced
     @ScaledMetric(relativeTo: .caption) private var dimension: CGFloat = 32
 
-    init(duration: TimeInterval, tint: Color, animate: Bool, canDismiss: Binding<Bool>) {
+    init(
+      duration: TimeInterval, tint: Color, animate: Bool, canDismiss: Binding<Bool>,
+      inline: Bool = false
+    ) {
+      self.inline = inline
       self.duration = duration
       self.tint = tint
       self.animate = animate
@@ -93,7 +98,7 @@ struct Countdown: Equatable {
       #if os(tvOS)
         let d: CGFloat = 64
       #else
-        let d = min(52, max(32, dimension))
+        let d = inline ? min(40, max(26, dimension - 6)) : min(52, max(32, dimension))
       #endif
       return ZStack {
         Circle().stroke(tint.opacity(0.22), lineWidth: 4)

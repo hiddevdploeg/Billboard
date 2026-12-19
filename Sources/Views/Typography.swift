@@ -21,21 +21,21 @@
       }
     }
 
-    func headline(size: CGFloat, compact: Bool = false) -> Font {
+    func headline(size: CGFloat) -> Font {
       switch self {
       case .airtime:
-        .system(size: size * (compact ? 1.02 : 1.32), weight: .heavy)
+        .system(size: size * 1.32, weight: .heavy)
       case .nocturne:
         .system(
-          size: size * (compact ? 1.08 : 1.19), weight: compact ? .medium : .light, design: .serif)
+          size: size * 1.19, weight: .light, design: .serif)
       case .folio:
-        .system(size: size * (compact ? 1.1 : 1.21), weight: .medium, design: .serif).italic()
+        .system(size: size * 1.21, weight: .medium, design: .serif).italic()
       case .pop:
-        .system(size: size * (compact ? 0.96 : 0.94), weight: .black).width(.expanded)
+        .system(size: size * 0.94, weight: .black).width(.expanded)
       case .velocity:
-        .system(size: size * (compact ? 1.16 : 1.32), weight: .black).width(.compressed).italic()
+        .system(size: size * 1.32, weight: .black).width(.compressed).italic()
       case .ticket:
-        .system(size: size * (compact ? 1.02 : 1.10), weight: .heavy).width(.condensed)
+        .system(size: size * 1.10, weight: .heavy).width(.condensed)
       case .blueprint:
         .system(size: size, weight: .semibold).width(.standard)
       case .aurora, .automatic:
@@ -45,8 +45,8 @@
 
     /// The website pairs a bold sans headline with a vermilion serif accent.
     /// Keep the App Store title intact for VoiceOver and for names without word breaks.
-    func title(_ name: String, size: CGFloat, compact: Bool = false) -> Text {
-      let font = headline(size: size, compact: compact)
+    func title(_ name: String, size: CGFloat) -> Text {
+      let font = headline(size: size)
       guard self == .airtime,
         let split = name.range(of: ": ")?.upperBound ?? name.range(of: " for ")?.upperBound
           ?? name.lastIndex(of: " ").map({ name.index(after: $0) }),
@@ -55,10 +55,10 @@
       let first = Text(verbatim: String(name[..<split].dropLast())).font(font)
       let second = Text(verbatim: String(name[split...]))
         .font(
-          .system(size: size * (compact ? 1.03 : 1.24), weight: .medium, design: .serif).italic()
+          .system(size: size * 1.24, weight: .medium, design: .serif).italic()
         )
         .foregroundStyle(Self.vermilion)
-      return compact ? Text("\(first) \(second)") : Text("\(first)\n\(second)")
+      return Text("\(first)\n\(second)")
     }
 
     var caption: Font {

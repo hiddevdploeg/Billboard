@@ -5,6 +5,8 @@ public struct BillboardAd: Identifiable, Hashable, Sendable, Decodable {
   public let appStoreID: String
   public let name: String
   public let description: String
+  /// Short promotional copy, when the catalog provides it.
+  public let title: String?
   public let genreID: Int
   public let icon: URL
   public let minimumAge: Int
@@ -27,13 +29,25 @@ public struct BillboardAd: Identifiable, Hashable, Sendable, Decodable {
   var campaignToken: String? { campaign?.ct }
 
   enum CodingKeys: String, CodingKey {
-    case appStoreID, name, description, genreID, icon, minimumAge, storefront, campaign
+    case appStoreID, name, title, description, genreID, icon, minimumAge, storefront, campaign
   }
 
   public init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     appStoreID = try c.decode(String.self, forKey: .appStoreID)
     name = try c.decode(String.self, forKey: .name)
+    // An optional headline must never make an otherwise usable listing disappear.
+    if let value = try? c.decode(String.self, forKey: .title),
+      value.count <= 128,
+      value.unicodeScalars.allSatisfy({
+        !$0.properties.isBidiControl && !CharacterSet.controlCharacters.contains($0)
+      })
+    {
+      let trimmed = value.trimmingCharacters(in: .whitespaces)
+      title = trimmed.isEmpty ? nil : trimmed
+    } else {
+      title = nil
+    }
     description = try c.decode(String.self, forKey: .description)
     genreID = try c.decode(Int.self, forKey: .genreID)
     icon = try c.decode(URL.self, forKey: .icon)
@@ -54,6 +68,20 @@ public struct BillboardAd: Identifiable, Hashable, Sendable, Decodable {
       throw DecodingError.dataCorrupted(
         .init(codingPath: decoder.codingPath, debugDescription: "Invalid Billboard entry"))
     }
+  }
+
+  // App Store names often append a subtitle after the product name.
+  var bannerName: String {
+    guard let separator = name.range(of: ": "), separator.lowerBound > name.startIndex else {
+      return name
+    }
+    return String(name[..<separator.lowerBound])
+  }
+
+  var bannerHeadline: String {
+    if let title, title != bannerName && title != name { return title }
+    let summary = description.trimmingCharacters(in: .whitespacesAndNewlines)
+    return summary.isEmpty ? name : summary
   }
 
   /// Always constructed locally. A feed cannot supply an arbitrary click destination.

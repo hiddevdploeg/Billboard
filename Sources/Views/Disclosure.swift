@@ -98,16 +98,34 @@
     let ad: BillboardAd
     let tint: Color
     @Binding var open: Bool
+    var inline = false
+    @ScaledMetric(relativeTo: .caption2) private var badgeSize: CGFloat = 8.5
     var body: some View {
       Button {
         open = true
       } label: {
-        HStack(spacing: 5) {
-          BillboardAdInfoLabel(tint: tint)
-          Image(systemName: "info.circle").font(.footnote.bold()).foregroundStyle(tint)
+        if inline {
+          Text("AD")
+            #if os(tvOS)
+              .font(.system(.caption, design: .rounded, weight: .heavy))
+            #else
+              .font(.system(size: badgeSize, weight: .heavy, design: .rounded))
+            #endif
+            .foregroundStyle(tint)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 2)
+            .background(tint.opacity(0.16), in: .rect(cornerRadius: 4))
+            .padding(.bottom, 4)
+            .frame(minWidth: 44, minHeight: 44, alignment: .bottomLeading)
+            .contentShape(Rectangle())
+        } else {
+          HStack(spacing: 5) {
+            BillboardAdInfoLabel(tint: tint)
+            Image(systemName: "info.circle").font(.footnote.bold()).foregroundStyle(tint)
+          }
+          .frame(minWidth: 44, minHeight: 44)
+          .contentShape(Rectangle())
         }
-        .frame(minWidth: 44, minHeight: 44)
-        .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
       .accessibilityLabel(Text("Advertisement. Why this ad and how to report it", bundle: .module))

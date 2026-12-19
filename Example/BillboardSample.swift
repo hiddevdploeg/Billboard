@@ -14,6 +14,7 @@ struct SampleView: View {
   @State private var loading = true
   @State private var withPaywall = true
   @State private var openedPreview = false
+  @State private var bannerID = UUID()
 
   private var selected: BillboardAd? {
     catalog.first { $0.id == appID }
@@ -49,8 +50,9 @@ struct SampleView: View {
                 : "All categories use \(style.rawValue.capitalized)."
             )
             .font(.subheadline).foregroundStyle(.secondary)
-            BillboardBannerView(
-              advert: selected, config: configuration, hideDismissButtonAndTimer: true)
+            BillboardBannerView(advert: selected, config: configuration)
+              .id(bannerID)
+            Button("Restart banner") { bannerID = UUID() }
             Toggle("Offer Remove Ads", isOn: $withPaywall)
             Button {
               showAd = true
@@ -87,7 +89,7 @@ struct SampleView: View {
         {
           openedPreview = true
           style = item
-          showAd = true
+          showAd = !arguments.contains("--inline")
         }
       }
       .modifier(SampleAd(showAd: $showAd, configuration: configuration, withPaywall: withPaywall))

@@ -46,7 +46,7 @@ Billboard resets `showAd` on dismissal, load failure or no matching ad. Your app
 
 ### Try the sample
 
-Open [BillboardSample.xcodeproj](Example/BillboardSample.xcodeproj) and run **BillboardSample**. Choose a live app and a style, then enable **Offer Remove Ads**. Tap **Show full screen** and **Remove Ads** to open the sample paywall. It makes no purchases. For a direct preview, pass `--style=airtime` and `--app-id=6755610665` as separate launch arguments. The sample needs network access.
+Open [BillboardSample.xcodeproj](Example/BillboardSample.xcodeproj) and run **BillboardSample**. Choose a live app and a style, then enable **Offer Remove Ads**. Tap **Show full screen** and **Remove Ads** to open the sample paywall. It makes no purchases. Tap **Restart banner** to try the inline countdown again. For a direct full-screen preview, pass `--style=airtime` and `--app-id=6755610665` as separate launch arguments. Add `--inline` to stay on the banner. The sample needs network access.
 
 ## Designs
 
@@ -62,7 +62,7 @@ Button("Show example") { showAd = true }
     .showBillboard(when: $showAd, configuration: fixed)
 ```
 
-[Compare all eight designs](Documentation/Images/designs.jpg) or open [the gallery](Documentation/Gallery.html) after cloning. Each example pairs an iPhone 17 preview with a persistent SwiftUI banner. The examples use fixed styles to show eight different apps. The simulator shows **Developer Preview** in Apple’s native StoreKit overlay.
+[Compare all eight designs](Documentation/Images/designs.jpg) or open [the gallery](Documentation/Gallery.html) after cloning. Each example pairs an iPhone 17 preview with a SwiftUI banner during its countdown. The examples use fixed styles to show eight different apps. The simulator shows **Developer Preview** in Apple’s native StoreKit overlay.
 
 | Airtime | Nocturne | Pop | Folio |
 | :---: | :---: | :---: | :---: |
@@ -122,6 +122,14 @@ Review [App Review Guideline 2.5.18](https://developer.apple.com/app-store/revie
 
 ### Inline
 
+Every style keeps the same compact layout. The app icon sits beside the **AD** badge, a short headline and the app name. The background changes with the style, and the lettering switches between light and dark for contrast. Tap the app to open its store listing or **AD** to view details and report it.
+
+The trailing countdown becomes **×** in place after 15 seconds by default. Changing styles keeps the current timer running.
+
+| Counting down | Ready to close |
+| :---: | :---: |
+| ![NowPlaying with 11 seconds left on the inline timer](Documentation/Images/nowplaying-countdown.png) | ![The same NowPlaying banner with a close button in place of the timer](Documentation/Images/nowplaying-close.png) |
+
 ```swift
 BillboardBanner(configuration: ads)
 ```
@@ -130,15 +138,11 @@ For an existing placement that fetches its own ad, use `try await BillboardViewM
 
 ```swift
 if let bannerAd {
-    BillboardBannerView(
-        advert: bannerAd,
-        config: ads,
-        hideDismissButtonAndTimer: true
-    )
+    BillboardBannerView(advert: bannerAd, config: ads)
 }
 ```
 
-Use persistent mode only for nonblocking inline content. Dismissible banners use the same countdown as full-screen ads. `BillboardView(advert:config:)` is available when your host already presents its own sheet. `fetchAllAds()` returns the validated catalog for inspection. Use `fetchRandomAd` for filtered placements.
+For a persistent, nonblocking inline placement, pass `hideDismissButtonAndTimer: true` to `BillboardBannerView`. This hides both the timer and the close button. `BillboardView(advert:config:)` is available when your host already presents its own sheet. `fetchAllAds()` returns the validated catalog for inspection. Use `fetchRandomAd` for filtered placements.
 
 ## Platform and accessibility behavior
 

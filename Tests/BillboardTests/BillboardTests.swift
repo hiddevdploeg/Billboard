@@ -38,6 +38,33 @@ private func feed(_ content: String) -> Data {
   }
 }
 
+@Test func inlineCopy() throws {
+  let oldCatalog = try parse()
+  #expect(oldCatalog.bannerHeadline == oldCatalog.description)
+  let listing = fixture.replacingOccurrences(
+    of: "Helm for App Store Connect", with: "NowPlaying: Music Discovery")
+  func withTitle(_ value: String) throws -> BillboardAd {
+    try parse(
+      listing.replacingOccurrences(
+        of: "\"description\":", with: "\"title\":\(value),\"description\":"))
+  }
+  let original = try withTitle(#""Learn everything about any song""#)
+  #expect(original.bannerName == "NowPlaying")
+  #expect(original.bannerHeadline == "Learn everything about any song")
+  #expect(original.name == "NowPlaying: Music Discovery")
+  #expect(original.description == oldCatalog.description)
+  for title in [
+    "null", "7", #"" ""#, #""a\nb""#, #""\u202Ebad""#, "\"\(String(repeating: "x", count: 129))\"",
+  ] {
+    let invalid = try withTitle(title)
+    #expect(invalid.title == nil)
+    #expect(invalid.bannerHeadline == oldCatalog.description)
+  }
+  #expect(try withTitle(#""NowPlaying""#).bannerHeadline == oldCatalog.description)
+  let blank = try parse(fixture.replacingOccurrences(of: oldCatalog.description, with: ""))
+  #expect(blank.bannerHeadline == blank.name)
+}
+
 @Test func directAppleDestinations() throws {
   let ad = try parse()
   let parts = try #require(URLComponents(url: ad.appStoreLink, resolvingAgainstBaseURL: false))
@@ -148,7 +175,35 @@ private actor Counter {
   import AppKit
 
   @MainActor
-  @Test func renderExamples() throws {
+  @Test func bannerLayout() throws {
+    _ = NSApplication.shared
+    let listing = try parse(
+      fixture.replacingOccurrences(
+        of: "\"name\":", with: "\"title\":\"Build with Xcode, Ship with Helm.\",\"name\":"))
+    func measure(
+      _ style: BillboardStyle, _ duration: TimeInterval,
+      width: CGFloat = 390, type: DynamicTypeSize = .large, persistent: Bool = false
+    ) -> CGSize {
+      NSHostingView(
+        rootView: Banner(
+          ad: listing, artwork: nil, style: style, duration: duration, close: persistent ? nil : {}
+        ).environment(\.dynamicTypeSize, type).frame(width: width)
+      ).fittingSize
+    }
+    let reference = measure(.blueprint, 15)
+    #expect(reference == CGSize(width: 390, height: 80))
+    for style in BillboardStyle.allCases where style != .automatic {
+      #expect(measure(style, 15) == reference)
+      #expect(measure(style, 0) == reference)
+      #expect(measure(style, 15, persistent: true) == reference)
+    }
+    let narrow = measure(.ticket, 15, width: 280, type: .accessibility3)
+    #expect(narrow.width == 280 && narrow.height > reference.height)
+    #expect(narrow == measure(.pop, 0, width: 280, type: .accessibility3))
+  }
+
+  @MainActor
+  @Test func renderExamples() async throws {
     let env = ProcessInfo.processInfo.environment
     guard let destination = env["BILLBOARD_RENDER_DIR"], let icon = env["BILLBOARD_RENDER_ICON"]
     else { return }
@@ -164,7 +219,7 @@ private actor Counter {
       #expect(artwork.palette.hue > 0.48 && artwork.palette.hue < 0.7)
       ad = try parse()
     }
-    func save(_ view: some View, as name: String) throws {
+    func save(_ view: some View, as name: String, after delay: Duration? = nil) async throws {
       _ = NSApplication.shared
       let host = NSHostingView(
         rootView: view.environment(\.locale, Locale(identifier: "en_US"))
@@ -176,6 +231,10 @@ private actor Counter {
       window.backgroundColor = .clear
       window.contentView = host
       host.layoutSubtreeIfNeeded()
+      if let delay {
+        try await Task.sleep(for: delay)
+        host.layoutSubtreeIfNeeded()
+      }
       let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
       host.cacheDisplay(in: host.bounds, to: bitmap)
       let png = try #require(bitmap.representation(using: .png, properties: [:]))
@@ -184,12 +243,15 @@ private actor Counter {
     }
     for style in BillboardStyle.allCases where style != .automatic {
       if let choice = env["BILLBOARD_RENDER_STYLE"], choice != style.rawValue { continue }
-      try save(
+      try await save(
         Poster(ad: ad, artwork: artwork, style: style, allowsMotion: true, close: {}, upgrade: {})
           .frame(width: 390, height: 710), as: style.rawValue + "-mac")
-      try save(
-        Banner(ad: ad, artwork: artwork, style: style, close: nil).frame(width: 390).padding(8),
-        as: style.rawValue + "-banner")
+      try await save(
+        Banner(ad: ad, artwork: artwork, style: style, duration: 15, close: {})
+          .frame(width: 390).padding(8), as: style.rawValue + "-banner", after: .seconds(4.5))
+      try await save(
+        Banner(ad: ad, artwork: artwork, style: style, duration: 0, close: {})
+          .frame(width: 390).padding(8), as: style.rawValue + "-close")
     }
   }
 
