@@ -2,33 +2,51 @@
 
 Show another indie developer’s app at a natural break in your SwiftUI app. Billboard picks an eligible listing on the device, uses its App Store icon for color, and draws the ad with native views. There’s no impression counter, click redirect, revenue share or account to set up.
 
-[Submit an app](https://billboard-modum.vercel.app) · [Preview ad styles](https://billboard-modum.vercel.app/#styles) · [Try the sample](Example/BillboardSample.xcodeproj) · [Integration prompt](Documentation/Integration.md) · [Migrate from 1.x](#moving-from-1x)
+[Submit an app](https://billboard.modumhq.com/#feature) · [Preview ad styles](https://billboard.modumhq.com/#styles) · [Try the sample](Example/BillboardSample.xcodeproj) · [Integration prompt](Documentation/Integration.md) · [Migrate from 1.x](#moving-from-1x)
 
 ## Installation
 
-**Billboard 2 preview** requires Swift 6.2 and Apple OS 26.0 or later. The latest 1.x release uses the [original feed](https://billboard-source.vercel.app/ads.json). Its lineup stays fixed.
+**Billboard 2** requires Swift 6.2 and Apple OS 26.0 or later. The latest 1.x release uses the [original feed](https://billboard-source.vercel.app/ads.json). Its lineup stays fixed.
 
 1. Choose **File → Add Package Dependencies** in Xcode and enter `https://github.com/hiddevdploeg/Billboard.git`.
-2. For the preview, select **Branch** and enter `codex/billboard-2`. Pin the reviewed revision for reproducible builds.
+2. Set **Dependency Rule** to **Branch** and enter `main`.
 3. Add the **Billboard** product to your main app target and `import Billboard`.
 
-To try it without changing your project, open [BillboardSample.xcodeproj](Example/BillboardSample.xcodeproj). Run **BillboardSample**, choose a live app and try **Automatic by category** or one of the eight fixed designs. The banner updates as you choose. Tap **Show full screen** to see the same listing as an interstitial. To open a preview directly, pass `--style=airtime` and `--app-id=6755610665` as separate launch arguments. The sample needs network access.
+### Connect your paywall
+
+Pass your SwiftUI paywall to `.showBillboard`. When someone taps **Remove Ads**, Billboard presents that view in a sheet. Replace `PaywallView()` with your existing purchase screen. Omit the trailing closure to hide **Remove Ads**.
 
 ```swift
-import Billboard
 import SwiftUI
+import Billboard
 
-struct ExampleView: View {
+struct SponsorView: View {
+    let isAdFree: Bool
     @State private var showAd = false
 
     var body: some View {
-        Button("Show an example ad") { showAd = true }
-            .showBillboard(when: $showAd)
+        Button("Show an ad") { showAd = true }
+            .disabled(isAdFree)
+            .showBillboard(when: $showAd) {
+                PaywallView()
+            }
+            .onChange(of: isAdFree) { _, adFree in
+                if adFree { showAd = false }
+            }
     }
 }
 ```
 
-Your app decides when an ad is appropriate. Skip subscribers and sensitive flows. The modifier clears the binding after dismissal, when loading fails or when no ad qualifies. Set it to `false` to cancel a request. No credentials, custom images or App Tracking Transparency prompt are required by Billboard.
+Use `SponsorView(isAdFree: purchases.isAdFree)` with the verified access state your app observes. The button is for testing. In your app, keep the modifier on a stable parent and set `showAd = true` at a natural break only after you know the user is eligible for ads.
+
+- **Purchase or restore** — Your app verifies the purchase and updates `isAdFree`. The change handler closes the ad or cancels a pending request. Check the same state before showing future ads or adding an inline banner.
+- **Cancel** — Closing the paywall leaves the ad in place. Keep access unchanged until a purchase or restore succeeds.
+
+Billboard resets `showAd` on dismissal, load failure or no matching ad. Your app owns purchases, restores and ad frequency. Billboard needs no credentials, custom images or App Tracking Transparency prompt.
+
+### Try the sample
+
+Open [BillboardSample.xcodeproj](Example/BillboardSample.xcodeproj) and run **BillboardSample**. Choose a live app and a style, then enable **Offer Remove Ads**. Tap **Show full screen** and **Remove Ads** to open the sample paywall. It makes no purchases. For a direct preview, pass `--style=airtime` and `--app-id=6755610665` as separate launch arguments. The sample needs network access.
 
 ## Designs
 
@@ -92,11 +110,11 @@ Exclude numeric App Store IDs as strings. Omit `categories` to allow all categor
 
 // Supply your existing upgrade view to show Remove Ads.
 .showBillboard(when: $showAd, configuration: ads) {
-    MyUpgradeView()
+    PaywallView()
 }
 ```
 
-The trailing closure owns the purchase experience. Without it the button disappears. Stop requesting ads and clear `showAd` when the user upgrades. On supported platforms the native App Store overlay gets out of the way for the paywall or the ad information sheet.
+See [Connect your paywall](#connect-your-paywall) for a complete example. On supported platforms Billboard hides the native StoreKit overlay while the paywall or ad information sheet is open.
 
 **Countdown.** The default duration is 15 seconds. On iPhone, a plain progress ring becomes a native glass Close button when time runs out. In Debug, tap the timer to reveal Close early. In Release, Close appears after the countdown. Set `advertDuration: 0` for immediate Close. Durations are bounded to 0–60 seconds. `allowHaptics: false` disables the iOS dismissal-ready feedback. The information and report actions are available during the countdown.
 
